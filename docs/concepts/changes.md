@@ -7,12 +7,21 @@ flowchart TD
   E --> F["Nov 25: agents queue the merge and wait in the background"]
   F --> G["Nov 26: ks check reads yaml, css and shell comments, ks stuck says why a pull request waits, big features run as sprints"]
   G --> H["Nov 26: risky diffs get reviewers on two models, long runs keep a decision log"]
-  H --> I["Nov 28: ks check sends back swallowed errors, any and deep nesting, ks pr-watch waits on a pull request, TypeScript and Python rules"]:::check
+  H --> I["Nov 28: ks check sends back swallowed errors, any and deep nesting, ks pr-watch waits on a pull request, TypeScript and Python rules"]
+  I --> J["Nov 30: ks check sends back a broad except that hides the error"]:::check
 ```
 
 # Changes, release by release
 
 kagestack changes almost every day, and I kept losing track of why. So each release here says what you or an agent saw before it, what changed, why, and the test behind it. The ideas that tied in a blind test are here too, marked as not shipped, because a failed idea is still worth remembering.
+
+## 0.37.1 · Nov 30 · A broad except that hides the error gets sent back
+
+- **Before:** `ks check` caught `except: pass` but let `except Exception: return 0` through. In the second blind `deslop` eval, plain Sonnet kept both of those handlers in 5 of 5 runs.
+- **After:** `ks check` sends back a new `except Exception` or `except BaseException` that returns a fallback without raising, logging or using the error. A handler that prints the error, logs it with `exception` or `exc_info`, or catches a narrow error like `ZeroDivisionError` passes.
+- **Why:** This was the one slop kind the `deslop` playbook removed that plain Sonnet left behind. A check catches it every time, and a playbook only catches it when an agent loads the playbook.
+- **Proof:** Plain Sonnet's final file from that eval, committed as new code: 0.37.0 flagged nothing, 0.37.1 flags both handlers. In omni-odoo, 309 of 1,689 existing broad excepts match. Only new lines fail.
+- **Not shipped:** `deslop` is closed: its only measured edge is now this check. `verify` tied again on a harder app, with three bugs you only hit by clicking through it. Both sides wrote a browser skill that found all three. A fresh agent following the skill cold named the bugs 3/5 vs 5/5, at $0.41 vs $0.28 a run.
 
 ## 0.37.0 · Nov 28 · Less slop gets in, and watching a pull request costs nothing while it waits
 
