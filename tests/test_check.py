@@ -1109,3 +1109,14 @@ def test_broken_private_term_is_skipped_and_named(public_repo):
     assert 'a.txt:2' not in result.stdout
     assert 'foo(' in result.stderr
     assert 'bar|' in result.stderr
+
+
+@pytest.mark.parametrize(
+    'remote', ['https://github.com/acme/site.git', 'ssh://git@github.com:22/acme/site']
+)
+def test_private_term_fails_for_every_spelling_of_a_github_remote(public_repo, remote):
+    git(public_repo, 'remote', 'set-url', 'origin', remote)
+    write(public_repo, {'a.txt': 'acme-internal\n'})
+    git(public_repo, 'add', 'a.txt')
+
+    assert ks_check(public_repo, '--staged').returncode == 1
