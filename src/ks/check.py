@@ -217,6 +217,7 @@ class Hit(NamedTuple):
 
 GITHUB_REPO = re.compile(r'github\.com[:/]([^/]+)/([^/]+?)(?:\.git)?/?$')
 VISIBILITY_FRESH_FOR = 24 * 60 * 60
+UNKNOWN_FRESH_FOR = 60 * 60
 ENCODED_RUN = re.compile(r'[A-Za-z0-9+/=]{100,}')
 
 
@@ -440,13 +441,32 @@ def outermost(hits):
     ]
 
 
-def private_terms():
+def private_terms_file():
     config = os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config'
-    terms = Path(config, 'kagestack', 'private-terms')
-    if not terms.is_file():
-        return None
-    lines = [line.strip() for line in terms.read_text().splitlines()]
-    patterns = '|'.join(f'(?:{line})' for line in lines if line)
+    return Path(config, 'kagestack', 'private-terms')
+
+
+def has_private_terms():
+    return private_terms_file().is_file()
+
+
+def private_terms():
+    terms = private_terms_file()
+    usable = []
+    for line in filter(None, (line.strip() for line in terms.read_text().splitlines())):
+        try:
+            matches_nothing = not re.match(line, '')
+        except re.error as error:
+            print(f'ks: private term {line!r} skipped: {error}', file=sys.stderr)
+            continue
+        if matches_nothing:
+            usable.append(line)
+        else:
+            print(
+                f'ks: private term {line!r} skipped: it matches every line',
+                file=sys.stderr,
+            )
+    patterns = '|'.join(f'(?:{line})' for line in usable)
     return re.compile(patterns, re.IGNORECASE) if patterns else None
 
 
@@ -471,13 +491,15 @@ def is_public_repo():
     if not repo:
         return False
     saved = Path(git('rev-parse', '--absolute-git-dir').strip(), 'ks-visibility')
-    if saved.is_file() and time.time() - saved.stat().st_mtime < VISIBILITY_FRESH_FOR:
-        return saved.read_text().strip() == 'public'
-    visibility = visibility_on_github(repo[1], repo[2])
-    if visibility is None:
-        print('ks: could not reach github, private terms not checked', file=sys.stderr)
-        return False
+    if saved.is_file():
+        answer = saved.read_text().strip()
+        fresh_for = UNKNOWN_FRESH_FOR if answer == 'unknown' else VISIBILITY_FRESH_FOR
+        if time.time() - saved.stat().st_mtime < fresh_for:
+            return answer == 'public'
+    visibility = visibility_on_github(repo[1], repo[2]) or 'unknown'
     saved.write_text(visibility)
+    if visibility == 'unknown':
+        print('ks: could not reach github, private terms not checked', file=sys.stderr)
     return visibility == 'public'
 
 
@@ -537,9 +559,7 @@ def check(args):
     inside = [Path(path).resolve() for path in args.paths]
     only = {str(path.relative_to(top)) for path in inside if path.is_relative_to(top)}
     os.chdir(top)
-    terms = private_terms()
-    if terms and not is_public_repo():
-        terms = None
+    terms = private_terms() if has_private_terms() and is_public_repo() else None
     staged = tempfile.TemporaryDirectory()
     if args.all:
         diff = every_line_of_every_file()

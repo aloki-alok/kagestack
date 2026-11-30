@@ -1,3 +1,4 @@
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -1093,3 +1094,18 @@ def test_private_term_inside_embedded_base64_passes(public_repo):
     git(public_repo, 'add', 'icon.svg')
 
     assert ks_check(public_repo, '--staged').returncode == 0
+
+
+def test_broken_private_term_is_skipped_and_named(public_repo):
+    config = Path(os.environ['XDG_CONFIG_HOME'])
+    (config / 'kagestack' / 'private-terms').write_text('foo(\nbar|\nacme\n')
+    write(public_repo, {'a.txt': 'acme\nfoo\n'})
+    git(public_repo, 'add', 'a.txt')
+
+    result = ks_check(public_repo, '--staged')
+
+    assert result.returncode == 1
+    assert 'a.txt:1: acme' in result.stdout
+    assert 'a.txt:2' not in result.stdout
+    assert 'foo(' in result.stderr
+    assert 'bar|' in result.stderr
