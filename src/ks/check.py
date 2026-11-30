@@ -46,10 +46,12 @@ SWALLOWED_PYTHON = r"""rule:
   any:
     - regex: "^except\\s*:"
     - regex: "^except[^\\n]*:\\s*(pass|\\.\\.\\.)\\s*$"
-    - regex: "^except\\s*\\(?([^:\\n]*[ ,(])?(Exception|BaseException)\\b"
+    - regex: "^except\\*?\\s*\\(?([^:]*[\\s,(.])?(Exception|BaseException)\\b"
       not:
         any:
-          - has: {kind: raise_statement, stopBy: end}
+          - has:
+              kind: raise_statement
+              stopBy: {any: [{kind: function_definition}, {kind: class_definition}]}
           - has:
               kind: identifier
               regex: "^(exception|exc_info|format_exc|print_exc)$"

@@ -859,7 +859,14 @@ def test_broad_catch_that_hides_the_error_fails(feature_branch):
                 '    except BaseException as error:\n        return []\n\n\n'
                 'def tier(row):\n    try:\n        value = row["tier"]\n'
                 '    except (KeyError, Exception):\n        value = None\n'
-                '    return value\n'
+                '    return value\n\n\n'
+                'def size(row):\n    try:\n        return len(row)\n'
+                '    except (\n        TypeError,\n        builtins.Exception,\n    ):\n'
+                '        return 0\n\n\n'
+                'def later(job):\n    try:\n        return job()\n'
+                '    except Exception:\n\n'
+                '        def retry():\n            raise ValueError\n\n'
+                '        return retry\n'
             ),
         },
     )
@@ -870,7 +877,9 @@ def test_broad_catch_that_hides_the_error_fails(feature_branch):
     assert 'parse.py:4: except Exception:' in result.stdout
     assert 'parse.py:11: except BaseException as error:' in result.stdout
     assert 'parse.py:18: except (KeyError, Exception):' in result.stdout
-    assert '3 swallowed errors' in result.stdout
+    assert 'parse.py:26: except (' in result.stdout
+    assert 'parse.py:36: except Exception:' in result.stdout
+    assert '5 swallowed errors' in result.stdout
 
 
 def test_broad_catch_that_reports_the_error_passes(feature_branch):
@@ -890,6 +899,8 @@ def test_broad_catch_that_reports_the_error_passes(feature_branch):
                 '        return None\n\n\n'
                 'def push(row):\n    try:\n        send(row)\n'
                 '    except Exception:\n        log.warning("push failed", exc_info=True)\n\n\n'
+                'def draw(frame):\n    try:\n        paint(frame)\n'
+                '    except Exception:\n        traceback.print_exc()\n\n\n'
                 'def save(row):\n    try:\n        write(row)\n'
                 '    except BaseException:\n        rollback()\n        raise\n\n\n'
                 'def percent(part, whole):\n    try:\n        return part / whole\n'
