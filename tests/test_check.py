@@ -1046,3 +1046,50 @@ def test_every_form_of_an_empty_catch_handler_fails(feature_branch):
     assert '5 swallowed errors' in result.stdout
     assert 'report' not in result.stdout
     assert 'then' not in result.stdout
+
+
+@pytest.fixture
+def public_repo(feature_branch, tmp_path_factory, monkeypatch):
+    config = tmp_path_factory.mktemp('config')
+    (config / 'kagestack').mkdir()
+    (config / 'kagestack' / 'private-terms').write_text(
+        'acme-?internal\n\nsecret\\.example\\.com\n'
+    )
+    monkeypatch.setenv('XDG_CONFIG_HOME', str(config))
+    git(feature_branch, 'remote', 'add', 'origin', 'git@github.com:acme/site.git')
+    (feature_branch / '.git' / 'ks-visibility').write_text('public')
+    return feature_branch
+
+
+def test_private_term_in_a_public_repo_fails(public_repo):
+    write(public_repo, {'README.md': 'intro\nruns on Acme-Internal hosts\n'})
+    git(public_repo, 'add', 'README.md')
+
+    result = ks_check(public_repo, '--staged')
+
+    assert result.returncode == 1
+    assert 'README.md:2: runs on Acme-Internal hosts' in result.stdout
+
+
+def test_private_term_in_a_private_repo_passes(public_repo):
+    (public_repo / '.git' / 'ks-visibility').write_text('private')
+    write(public_repo, {'README.md': 'see secret.example.com\n'})
+    git(public_repo, 'add', 'README.md')
+
+    assert ks_check(public_repo, '--staged').returncode == 0
+
+
+def test_private_term_already_in_a_public_repo_passes(public_repo):
+    commit(public_repo, {'README.md': 'see secret.example.com\n'})
+    write(public_repo, {'README.md': 'see secret.example.com\nmore\n'})
+    git(public_repo, 'add', 'README.md')
+
+    assert ks_check(public_repo, '--staged').returncode == 0
+
+
+def test_private_term_inside_embedded_base64_passes(public_repo):
+    blob = 'iVBORw0KGgo' + 'A' * 60 + 'acmeinternal' + 'B' * 60 + '=='
+    write(public_repo, {'icon.svg': f'<image href="data:image/png;base64,{blob}"/>\n'})
+    git(public_repo, 'add', 'icon.svg')
+
+    assert ks_check(public_repo, '--staged').returncode == 0

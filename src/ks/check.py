@@ -6,6 +6,9 @@ import subprocess
 import sys
 import sysconfig
 import tempfile
+import time
+import urllib.error
+import urllib.request
 from pathlib import Path
 from typing import NamedTuple
 
@@ -176,6 +179,10 @@ FINDINGS = {
         'name the type. parse outside data from unknown into a type where it enters.'
     ),
     'nesting': 'return early, or move the inner block into a function with a name.',
+    'private-term': (
+        'this repo is public. take the internal name out, or keep the text in a'
+        ' private repo.'
+    ),
 }
 NESTED_RULES = ('function', 'nesting')
 EVERY_LINE = range(1, sys.maxsize)
@@ -206,6 +213,11 @@ class Hit(NamedTuple):
     text: str
     rule: str
     source: str
+
+
+GITHUB_REPO = re.compile(r'github\.com[:/]([^/]+)/([^/]+?)(?:\.git)?/?$')
+VISIBILITY_FRESH_FOR = 24 * 60 * 60
+ENCODED_RUN = re.compile(r'[A-Za-z0-9+/=]{100,}')
 
 
 class Diff(NamedTuple):
@@ -428,6 +440,60 @@ def outermost(hits):
     ]
 
 
+def private_terms():
+    config = os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config'
+    terms = Path(config, 'kagestack', 'private-terms')
+    if not terms.is_file():
+        return None
+    lines = [line.strip() for line in terms.read_text().splitlines()]
+    patterns = '|'.join(f'(?:{line})' for line in lines if line)
+    return re.compile(patterns, re.IGNORECASE) if patterns else None
+
+
+def visibility_on_github(owner, name):
+    url = f'https://api.github.com/repos/{owner}/{name}'
+    try:
+        with urllib.request.urlopen(url, timeout=5):
+            return 'public'
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            return 'private'
+        return None
+    except OSError:
+        return None
+
+
+def is_public_repo():
+    remote = subprocess.run(
+        ['git', 'remote', 'get-url', 'origin'], capture_output=True, text=True
+    ).stdout.strip()
+    repo = GITHUB_REPO.search(remote)
+    if not repo:
+        return False
+    saved = Path(git('rev-parse', '--absolute-git-dir').strip(), 'ks-visibility')
+    if saved.is_file() and time.time() - saved.stat().st_mtime < VISIBILITY_FRESH_FOR:
+        return saved.read_text().strip() == 'public'
+    visibility = visibility_on_github(repo[1], repo[2])
+    if visibility is None:
+        print('ks: could not reach github, private terms not checked', file=sys.stderr)
+        return False
+    saved.write_text(visibility)
+    return visibility == 'public'
+
+
+def private_term_hits(diff, terms):
+    for path, lines in diff.added.items():
+        file = Path(path)
+        if not lines or not file.is_file():
+            continue
+        text = file.read_bytes()
+        if b'\0' in text[:MINIFIED_SAMPLE]:
+            continue
+        for number, line in enumerate(text.decode(errors='replace').split('\n'), 1):
+            if number in lines and terms.search(ENCODED_RUN.sub('', line)):
+                yield Hit(path, number, number, line.strip(), 'private-term', line)
+
+
 def describe(hit):
     if hit.rule == 'function':
         return f'{hit.source}  ({length(hit)} lines)'
@@ -446,6 +512,8 @@ def summary(rule, hits):
         return f'{len(hits)} any types'
     if rule == 'nesting':
         return f'{len(hits)} blocks nested {NESTING_LIMIT + 1} deep'
+    if rule == 'private-term':
+        return f'{len(hits)} lines name internal things'
     return f'{len(hits)} functions over {FUNCTION_LIMIT} lines'
 
 
@@ -469,6 +537,9 @@ def check(args):
     inside = [Path(path).resolve() for path in args.paths]
     only = {str(path.relative_to(top)) for path in inside if path.is_relative_to(top)}
     os.chdir(top)
+    terms = private_terms()
+    if terms and not is_public_repo():
+        terms = None
     staged = tempfile.TemporaryDirectory()
     if args.all:
         diff = every_line_of_every_file()
@@ -485,13 +556,14 @@ def check(args):
             added={path: n for path, n in diff.added.items() if path in only}
         )
     found = list(find_hits(sorted(p for p in diff.added if not is_minified(p))))
+    leaks = list(private_term_hits(diff, terms)) if terms else []
     os.chdir(top)
     staged.cleanup()
     before, after = {}, functions_by_first_line(found)
     if any(hit.rule == 'function' and length(hit) > FUNCTION_LIMIT for hit in found):
         before = functions_before(diff)
     hits = sorted(hit for hit in found if is_new_finding(hit, diff, before, after))
-    return report(outermost(hits))
+    return report(sorted(outermost(hits) + leaks))
 
 
 def ci(args):
