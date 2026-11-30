@@ -215,7 +215,9 @@ class Hit(NamedTuple):
     source: str
 
 
-GITHUB_REPO = re.compile(r'github\.com[:/]([^/]+)/([^/]+?)(?:\.git)?/?$')
+REMOTE = re.compile(
+    r'^(?:\w+://)?(?:[^@/]+@)?([^:/]+)(?::\d+)?[:/]([^/]+)/([^/]+?)(?:\.git)?/?$'
+)
 VISIBILITY_FRESH_FOR = 24 * 60 * 60
 UNKNOWN_FRESH_FOR = 60 * 60
 ENCODED_RUN = re.compile(r'[A-Za-z0-9+/=]{100,}')
@@ -483,12 +485,21 @@ def visibility_on_github(owner, name):
         return None
 
 
+def is_github(host):
+    if host == 'github.com':
+        return True
+    resolved = subprocess.run(
+        ['ssh', '-G', host], capture_output=True, text=True, stdin=subprocess.DEVNULL
+    ).stdout
+    return '\nhostname github.com\n' in f'\n{resolved}'
+
+
 def is_public_repo():
     remote = subprocess.run(
         ['git', 'remote', 'get-url', 'origin'], capture_output=True, text=True
     ).stdout.strip()
-    repo = GITHUB_REPO.search(remote)
-    if not repo:
+    repo = REMOTE.match(remote)
+    if not repo or not is_github(repo[1]):
         return False
     saved = Path(git('rev-parse', '--absolute-git-dir').strip(), 'ks-visibility')
     if saved.is_file():
@@ -496,7 +507,7 @@ def is_public_repo():
         fresh_for = UNKNOWN_FRESH_FOR if answer == 'unknown' else VISIBILITY_FRESH_FOR
         if time.time() - saved.stat().st_mtime < fresh_for:
             return answer == 'public'
-    visibility = visibility_on_github(repo[1], repo[2]) or 'unknown'
+    visibility = visibility_on_github(repo[2], repo[3]) or 'unknown'
     saved.write_text(visibility)
     if visibility == 'unknown':
         print('ks: could not reach github, private terms not checked', file=sys.stderr)
