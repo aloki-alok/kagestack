@@ -66,7 +66,7 @@ it also fails on five kinds of new mess:
 
 - a skipped or focused test: `@pytest.mark.skip`, `unittest.skip`, `it.skip(...)`, `it.only(...)`, `xit(...)` and the like. a conditional skip like `skipif` passes. fix the test or the code, or delete a test that no longer applies.
 - a function this change pushes past 60 lines. a function that was already longer can still change or move to another file, so a small fix in old code is not blocked. a `describe` block counts as a list of tests, not a function.
-- a swallowed error: `except: ...` with no type, `except X: pass`, an empty `catch {}`, or `.catch(() => {})`. catch the error you expect and handle it, or give the handler a name that says why it is safe to drop.
+- a swallowed error: `except: ...` with no type, `except X: pass`, an `except Exception:` that returns a fallback without raising, logging or using the error, an empty `catch {}`, or `.catch(() => {})`. catch the error you expect and handle it, or give the handler a name that says why it is safe to drop.
 - an `any` type in typescript. `any` inside a generic constraint, like `T extends (...args: any[]) => unknown`, passes.
 - a block nested 4 deep inside one function: `if`, loops, `try`, `with`, `match` and `switch` count. an `else if` chain counts as one level, and a function inside starts again at zero. adding a line inside an old deep block passes.
 

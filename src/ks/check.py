@@ -41,10 +41,24 @@ FUNCTION_RULES = (
     ('function', 'python', 'rule: {kind: function_definition}'),
     *(('function', language, JS_FUNCTION) for language in JS_LANGUAGES),
 )
-SWALLOWED_PYTHON = (
-    r'rule: {kind: except_clause, any: [{regex: "^except\\s*:"},'
-    r' {regex: "^except[^\\n]*:\\s*(pass|\\.\\.\\.)\\s*$"}]}'
-)
+SWALLOWED_PYTHON = r"""rule:
+  kind: except_clause
+  any:
+    - regex: "^except\\s*:"
+    - regex: "^except[^\\n]*:\\s*(pass|\\.\\.\\.)\\s*$"
+    - regex: "^except\\*?\\s*\\(?([^:]*[\\s,(.])?(Exception|BaseException)\\b"
+      not:
+        any:
+          - has:
+              kind: raise_statement
+              stopBy: {any: [{kind: function_definition}, {kind: class_definition}]}
+          - has:
+              kind: identifier
+              regex: "^(exception|exc_info|format_exc|print_exc)$"
+              stopBy: end
+          - all:
+              - has: {kind: as_pattern_target, pattern: $ERROR, stopBy: end}
+              - has: {kind: block, has: {kind: identifier, pattern: $ERROR, stopBy: end}}"""
 SWALLOWED_JS = (
     r'rule: {any: [{kind: catch_clause, has: {field: body, regex: "^\\{\\s*\\}$"}},'
     r' {kind: call_expression, all: [{has: {field: function, kind: member_expression,'
