@@ -74,10 +74,6 @@ it checks only lines your branch added since it left main, so an old repo can st
 
 put the why in a name, a test, or the commit message.
 
-### keep internal names out of public repos
-
-list the names that must never reach a public repo in `~/.config/kagestack/private-terms`, one regular expression per line, matched without case: a backend you don't announce, an internal host, an account id. the list stays on your machine. in a repo whose `origin` is public on github, `ks check` fails on any added line, in any file, that matches one. it asks github once a day whether the repo is public and saves the answer in the repo's `.git/ks-visibility`. if github can't be reached, it says so and skips this part for an hour. a term that isn't a valid regular expression, or that matches an empty line, is skipped with a note.
-
 ## ks git-hook
 
 makes every commit in every repo on this machine run `ks check` on the lines it adds. merges and cherry-picks are skipped. it works the same for claude code, codex, opencode, cursor and people, since they all commit through git. each repo's own hooks still run after it. a repo with its own hooks folder (husky) skips it, so add `ks check --staged` to that repo's pre-commit.
