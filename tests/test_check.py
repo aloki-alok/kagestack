@@ -848,6 +848,63 @@ def test_handled_error_passes(feature_branch):
     assert result.returncode == 0, result.stdout
 
 
+def test_broad_catch_that_hides_the_error_fails(feature_branch):
+    commit(
+        feature_branch,
+        {
+            'parse.py': (
+                'def minutes(raw):\n    try:\n        return int(raw)\n'
+                '    except Exception:\n        return 0\n\n\n'
+                'def tickets(text):\n    try:\n        return json.loads(text)\n'
+                '    except BaseException as error:\n        return []\n\n\n'
+                'def tier(row):\n    try:\n        value = row["tier"]\n'
+                '    except (KeyError, Exception):\n        value = None\n'
+                '    return value\n'
+            ),
+        },
+    )
+
+    result = ks_check(feature_branch)
+
+    assert result.returncode == 1
+    assert 'parse.py:4: except Exception:' in result.stdout
+    assert 'parse.py:11: except BaseException as error:' in result.stdout
+    assert 'parse.py:18: except (KeyError, Exception):' in result.stdout
+    assert '3 swallowed errors' in result.stdout
+
+
+def test_broad_catch_that_reports_the_error_passes(feature_branch):
+    commit(
+        feature_branch,
+        {
+            'cli.py': (
+                'def main(path):\n    try:\n        return run(path)\n'
+                '    except Exception as error:\n'
+                '        print("error: " + str(error))\n        return 1\n\n\n'
+                'def load(path):\n    try:\n        return read(path)\n'
+                '    except Exception:\n        log.exception("load failed")\n'
+                '        return None\n\n\n'
+                'def poll(job):\n    try:\n        return job.result()\n'
+                '    except Exception:\n'
+                '        log.error("poll failed %s", traceback.format_exc())\n'
+                '        return None\n\n\n'
+                'def push(row):\n    try:\n        send(row)\n'
+                '    except Exception:\n        log.warning("push failed", exc_info=True)\n\n\n'
+                'def save(row):\n    try:\n        write(row)\n'
+                '    except BaseException:\n        rollback()\n        raise\n\n\n'
+                'def percent(part, whole):\n    try:\n        return part / whole\n'
+                '    except ZeroDivisionError:\n        return 0.0\n\n\n'
+                'def fetch(url):\n    try:\n        return get(url)\n'
+                '    except ExceptionGroup:\n        return None\n'
+            ),
+        },
+    )
+
+    result = ks_check(feature_branch)
+
+    assert result.returncode == 0, result.stdout
+
+
 def test_old_swallowed_error_passes(repo):
     commit(repo, {'jobs.py': 'try:\n    run()\nexcept OSError:\n    pass\n'})
     git(repo, 'checkout', '-b', 'feature')
