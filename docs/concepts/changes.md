@@ -15,6 +15,13 @@ flowchart TD
 
 kagestack changes almost every day, and I kept losing track of why. So each release here says what you or an agent saw before it, what changed, why, and the test behind it. The ideas that tied in a blind test are here too, marked as not shipped, because a failed idea is still worth remembering.
 
+## 0.37.2 · Dec 4 · Proof on main, a fix that already exists, and a checker for every codemod
+
+- **Before:** The `pr` playbook ended at `merged`, so nothing showed the fix still worked on the base branch after other merges landed. `bug-fix` went from a red repro straight to its own fix, even when an open pull request already fixed the bug. The "build the tool" principle asked for a rerunnable codemod but not for a way to prove its output.
+- **After:** `pr` step 8 reruns the Proof command on the base branch's new head and posts the output on the pull request. `bug-fix` step 1 searches open pull requests and runs the repro on any that touches the bug. The principle says to do the first unit by hand, then write the codemod and a checker that proves each unit it changed.
+- **Why:** Lauren Tan's "Loops You Can Trust" names three habits kagestack lacked: "if the fix merged, run it again on main and show me that too", checking for an open pull request that already fixes a report, and a lever that comes with its own checker.
+- **Proof:** No eval. Text only, the same kind of change as 0.33.3.
+
 ## 0.37.1 · Nov 30 · A broad except that hides the error gets sent back
 
 - **Before:** `ks check` caught `except: pass` but let `except Exception: return 0` through. In the second blind `deslop` eval, plain Sonnet kept both of those handlers in 5 of 5 runs.
