@@ -15,6 +15,7 @@ Before your first action on a task, pick the kagestack playbook that matches it.
 - Writing or editing TypeScript: `kagestack:typescript`. Python: `kagestack:python`. Load them beside the job's playbook.
 - Making a page, doc or diagram for someone to read or decide from: `kagestack:explain`.
 - Testing whether a skill, prompt or rule change helps: `kagestack:eval`.
+- Asked what something is called, for the expert words for it, or to reframe a description: `kagestack:reframe`.
 - Stopping mid-task: `kagestack:handoff`.
 - A long or unattended run, before its first decision: `kagestack:decision-log`.
 - The user comes back after being away from a long run and asks what happened: `kagestack:catch-up`.
