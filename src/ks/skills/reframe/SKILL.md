@@ -25,5 +25,3 @@ You can only ask an agent for what you can name. "Make the save feel instant" ge
 ## Reply
 
 The problem you picked, the ranked terms, the borrowed fields, what they left out, and the rewrite. No padding.
-
-Adapted from the `reframe` skill in [pstack](https://github.com/cursor/plugins/tree/main/pstack) by Lauren Tan (MIT).

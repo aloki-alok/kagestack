@@ -137,6 +137,10 @@ webkit at iphone size is close to safari on ios for layout, not the same. ios-on
 2. a mistake that comes back becomes a check.
 3. every playbook change is tested against plain claude before it ships: `python3 evals/run.py <job>`.
 
+## credits
+
+several playbooks started from ideas in Lauren Tan's [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT), among them `reframe`, `interrogate`, `decision-log` and `catch-up`.
+
 ## license
 
 [MIT](LICENSE)

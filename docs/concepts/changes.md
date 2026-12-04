@@ -19,7 +19,7 @@ kagestack changes almost every day, and I kept losing track of why. So each rele
 
 - **Before:** An agent asked "what's this called?" gave one or two words from memory, with no source and no wider view. A user who couldn't name a technique couldn't ask for it, so "make the save feel instant" got a spinner.
 - **After:** The `reframe` playbook reads what you are building and teaches 8 to 12 expert terms, ranked by how much each changes the build. Each term has a meaning, a real source that it opened and checked, and what it lets you ask an agent for. It also borrows terms from neighboring fields, names what you left out, and rewrites your description with the new words.
-- **Why:** Lauren Tan's "learn new words" post: "you can only ask for what you can imagine". Optimistic UI, perceived latency and graceful degradation are words that change what an agent builds. Adapted from her pstack `reframe` skill (MIT).
+- **Why:** You can only ask for what you can name. Optimistic UI, perceived latency and graceful degradation are words that change what an agent builds. Idea from pstack's `reframe` skill (MIT).
 - **Proof:** No eval. A new playbook you load by asking, the same kind of change as 0.33.3.
 
 ## 0.37.2 · Dec 4 · Proof on main, a fix that already exists, and a checker for every codemod
