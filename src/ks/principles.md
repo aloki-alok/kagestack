@@ -19,7 +19,7 @@ Name each principle that changed a decision in your reply, with the choice it ch
 - **A new dependency must be maintained and standard.** Say why it beats the plain option.
 - **Obvious over clever.**
 - **No precedent, or two designs look equal: build two or three prototypes** and compare before committing.
-- **Build the tool, not the hand edit.** A script or codemod someone can rerun.
+- **Build the tool, not the hand edit.** Do the first unit by hand to learn the recipe. Then write a codemod or script someone can rerun, and a checker that proves each unit it changed.
 - **Fewer, finished features over many rough ones.**
 
 ## Verification
