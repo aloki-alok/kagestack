@@ -9,6 +9,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/src/ks/principles.md` before step 1.
 
 1. **Get it red.** Build one command that fails on the symptom the user sees, on the real surface. Fast, deterministic, unattended.
    Done when it goes red for that symptom twice in a row. A flaky bug must go red at least half the time.
+   Then search open pull requests for one that already touches this code or symptom. If one exists, run the command on its branch. Green there means review and land that pull request, not a second fix.
 2. **Find the root cause.** Rank three to five candidate causes. Rule each out with a run or a log line until one survives.
    Done when you can write `Root cause: <X> because <Y>`, where Y is a mechanism you observed.
 3. **Fix at the cause.** List every caller of the code you will change. Fix where they all route through. Keep what callers rely on outside the bug: the return type, the errors raised, and how bad input is handled.
