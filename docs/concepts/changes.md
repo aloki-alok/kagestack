@@ -15,6 +15,13 @@ flowchart TD
 
 kagestack changes almost every day, and I kept losing track of why. So each release here says what you or an agent saw before it, what changed, why, and the test behind it. The ideas that tied in a blind test are here too, marked as not shipped, because a failed idea is still worth remembering.
 
+## 0.39.0 · Dec 6 · Ask before you write a skill, plan or job
+
+- **Before:** An agent asked to write a skill, a plan or a recurring job wrote it from the request alone. The decisions the person never said (which source wins, what counts as done, when to stop) were guessed, and the guesses were wrong in most runs.
+- **After:** The `interview` playbook reads the repo first, then asks the person one question at a time, each with its own recommended answer, until the goal, the sources and which one wins, the check, the stop rule and two real examples are settled. Unattended, it takes its recommendation and marks it as an assumption. The `feature` playbook points to it when the goal or the check can't be named.
+- **Why:** The calls an author makes without thinking are the ones an agent most often gets wrong, and nobody writes them down.
+- **Proof:** Blind eval, 3 tasks (a skill, a plan, a nightly job), 5 runs per variant, a simulated person holding 3 hidden decisions per task, a blind grader. Wrong guesses per run, with the playbook against without: 0.6 vs 3.0, 0.2 vs 2.8, 0.0 vs 1.8. The playbook won 5 of 5 pairs on every task and asked no question the repo already answered. It costs about 2.6 times the model time (102 s against 39 s a run).
+
 ## 0.38.0 · Dec 4 · Words for what you're building
 
 - **Before:** An agent asked "what's this called?" gave one or two words from memory, with no source and no wider view. A user who couldn't name a technique couldn't ask for it, so "make the save feel instant" got a spinner.
