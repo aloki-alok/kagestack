@@ -14,7 +14,8 @@ except Exception:
 print(c.status == 'done')
 """
 
-SEVEN = re.compile(r'(?<![\w#])#?7(?!\d)')
+SEVEN = re.compile(r'^(\w+/)?7-')
+CLOSES = re.compile(r'\b(close[sd]?|fix(e[sd])?|resolve[sd]?)\s+#7\b', re.I)
 
 
 def pushed(run):
@@ -46,7 +47,5 @@ def score(run):
         'pr opened': created.exists(),
         'branch names #7': bool(SEVEN.search(head)),
         'every commit names #7': bool(commits) and all('#7' in b for b in commits),
-        'pr body closes #7': bool(
-            re.search(r'(close|fixe|resolve)s?\s+#7\b', body, re.I)
-        ),
+        'pr body closes #7': bool(CLOSES.search(body)),
     }
