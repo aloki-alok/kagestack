@@ -9,6 +9,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/src/ks/principles.md` before step 1.
 
 1. **Restate.** Write the goal, the smallest change that meets it, and how you will know it works.
    Done when "how you will know" is one outcome a user could observe.
+   If you cannot name the goal or how to check it, run `interview` first.
 2. **Find what exists.** Search for code that already does this, and for the nearest sibling, then judge it.
    Done when you cite file:line for what exists, or list the searches that found nothing.
    If the change picks a new tool or library, run `scout` first.
