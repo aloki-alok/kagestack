@@ -9,7 +9,7 @@ The branch carries the handoff. The note lives in a commit body, so it travels w
 
 1. **Stop at a safe point.** Finish or back out of the current step. Start nothing new.
 2. **Commit your work** as one `wip:` commit on a work branch. Leave secrets and local config uncommitted. If you are on the default branch, create one first. Its body is the note, 10 lines max:
-   - the goal, in one line
+   - the goal, in one line, with `#<n>` if the work has an issue
    - what works, with the command that proves it
    - what was tried and failed, one line each
    - decisions a fresh agent would otherwise undo, with the reason

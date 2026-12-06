@@ -29,6 +29,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/src/ks/principles.md` before step 1.
    - Close the sprint after its last issue closes and step 8 proves the outcome on the deployed app. `ks stuck` shows each open sprint and the next issue to start.
    Done when every issue sits in the sprint with a priority, or the work fits one pull request.
 7. **Build in slices.** Per slice: a failing test for the behavior, the minimal code, the repo's checks pass, one commit.
+   If the work has an issue, name the branch `<n>-<slug>` and put `#<n>` in each commit body. With no issue, leave the number out.
    Done when every slice is green and committed.
 8. **Prove it on the real app.** Drive the feature the way a user does. Save the output or a screenshot.
    Done when the proof comes from the final commit.

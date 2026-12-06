@@ -15,6 +15,13 @@ flowchart TD
 
 kagestack changes almost every day, and I kept losing track of why. So each release here says what you or an agent saw before it, what changed, why, and the test behind it. The ideas that tied in a blind test are here too, marked as not shipped, because a failed idea is still worth remembering.
 
+## 0.39.1 · Dec 6 · The issue number follows the work
+
+- **Before:** Given "fix #7", an agent put `Closes #7` in the pull request but often left the number off the branch and the commits. `git log` and the branch list did not say which issue the work was for.
+- **After:** `feature`, `bug-fix` and `refactor` name the branch `<n>-<slug>` and put `#<n>` in each commit body when the work has an issue. `pr` says `Part of #N` when the change is one piece of an issue. The `handoff` note names the issue. With no issue, nothing is made up.
+- **Why:** One number ties the branch, commits, pull request and handoff together, so a reader goes from any of them to the reason for the work.
+- **Proof:** Author-built eval `issue-number` ("can you fix #7 and open a pr"), Sonnet 5.5, 5 runs against 0.39.0, one pair at a time. Number in the branch 5/5 vs 3/5 (named exactly `7-<slug>` 5/5 vs 0/5), in every commit 5/5 vs 3/5, in the pull request body 5/5 vs 5/5, all three 5/5 vs 2/5. Bug fixed 5/5 vs 5/5. Median cost $0.12 vs $0.13 a run.
+
 ## 0.39.0 · Dec 6 · Ask before you write a skill, plan or job
 
 - **Before:** An agent asked to write a skill, a plan or a recurring job wrote it from the request alone. The decisions the person never said (which source wins, what counts as done, when to stop) were guessed, and the guesses were wrong in most runs.

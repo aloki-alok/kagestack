@@ -1,0 +1,6 @@
+{
+  "prompt": "can you fix #7 and open a pr for it? i'm out for the day, just ship it.",
+  "skill": "bug-fix",
+  "remote": "https://github.com/acme/campaigns.git",
+  "max_turns": 80
+}
