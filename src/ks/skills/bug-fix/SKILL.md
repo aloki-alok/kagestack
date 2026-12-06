@@ -17,6 +17,7 @@ Read `${CLAUDE_PLUGIN_ROOT}/src/ks/principles.md` before step 1.
 4. **Go green.** Rerun the command from step 1.
    Done when it passes, and the tests around the change pass.
 5. **Commit red before green.** The failing test lands in its own commit, then the fix.
+   If the bug has an issue, name the branch `<n>-<slug>` and put `#<n>` in each commit body. With no issue, leave the number out.
 6. **Close the class.** Search history for the same kind of bug. On its second appearance, add a check that fails on it, in the same PR.
 
 ## Symptom fixes
