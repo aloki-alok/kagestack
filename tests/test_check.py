@@ -311,6 +311,7 @@ def test_tool_directives_pass(repo):
             'h.sh': '#!/bin/sh\n# shellcheck disable=SC2086\necho $h\n',
             'i.yml': 'steps:\n  - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n  - uses: a/b@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4\n',
             'd.test.ts': ('/** @jest-environment node */\ntest("y", () => {});\n'),
+            'j.js': '/** @odoo-module **/\nimport { x } from "@web/x";\n',
         },
     )
 
