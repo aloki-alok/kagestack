@@ -91,18 +91,6 @@ def test_claim_is_sent_back_again_on_the_second_stop(tmp_path):
     assert sent_back(stop(repo, 'Merged and deployed.', active=True))
 
 
-def test_reply_that_claims_nothing_finishes(tmp_path):
-    repo = branch_with_work(tmp_path)
-
-    assert stop(repo, 'Read the logs. The cause is the reaper TTL.') == ''
-
-
-def test_reply_that_says_not_done_finishes(tmp_path):
-    repo = branch_with_work(tmp_path)
-
-    assert stop(repo, 'Not done yet: the export test still fails.') == ''
-
-
 def test_branch_with_no_new_commits_finishes(tmp_path):
     repo = branch_with_work(tmp_path)
     git(repo, 'checkout', '-q', 'main')
@@ -133,39 +121,26 @@ def test_ks_proof_prints_where_it_saved(tmp_path):
 @pytest.mark.parametrize(
     'reply',
     [
-        'Done. Screenshot attached.',
-        'Fixed, 1,213 stuck calls now dial.',
-        'Merged and deployed.',
-        'I fixed the export and pushed it.',
-        'The pull request is merged.',
-        'The new page is live.',
-        'Ran the job again and it works now.',
+        'Shipped it.',
+        'Deployed to staging.',
+        'Tests are done, 3 failed.',
+        'Read the logs. The cause is the reaper TTL.',
     ],
 )
-def test_each_form_of_claim_is_sent_back(tmp_path, reply):
+def test_any_reply_on_unproven_commits_is_sent_back_whatever_its_words(
+    tmp_path, reply
+):
     repo = branch_with_work(tmp_path)
 
     assert sent_back(stop(repo, reply))
 
 
-@pytest.mark.parametrize(
-    'reply',
-    [
-        'Once the build is done I will check the logs.',
-        'Done when every slice is green.',
-        'Which row is fixed in the table?',
-        'The fixed width layout breaks on phones.',
-        'Nothing is done on the export yet.',
-        'This cannot be fixed without a migration.',
-        'Merged PRs list shows three open.',
-        'The job reads the `done` flag.',
-        'The dialog says "Shipped!" when it finishes.',
-    ],
-)
-def test_ordinary_words_that_are_not_claims_finish(tmp_path, reply):
+def test_an_empty_proof_folder_is_not_proof(tmp_path):
     repo = branch_with_work(tmp_path)
+    head = git(repo, 'rev-parse', 'HEAD')
+    (repo / '.git/kagestack-proof' / head).mkdir(parents=True)
 
-    assert stop(repo, reply) == ''
+    assert sent_back(stop(repo, 'Done.'))
 
 
 def test_not_verified_always_finishes_so_the_agent_can_escape(tmp_path):
