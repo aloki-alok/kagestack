@@ -22,7 +22,7 @@ def add_arguments(command):
 def add_reviewed_arguments(command):
     add_arguments(command)
     command.add_argument(
-        '--commit', default='HEAD', help='the last commit the reviewer saw'
+        '--commit', required=True, help='the last commit the reviewer saw'
     )
 
 

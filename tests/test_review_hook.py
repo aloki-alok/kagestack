@@ -68,7 +68,11 @@ def reviewed(repo, tmp_path, text='no findings'):
     report = tmp_path / 'review.txt'
     report.write_text(text)
     return subprocess.run(
-        [KS, 'reviewed', report], cwd=repo, capture_output=True, text=True, check=True
+        [KS, 'reviewed', '--commit', git(repo, 'rev-parse', 'HEAD'), report],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        check=True,
     )
 
 
@@ -216,7 +220,10 @@ def test_ks_reviewed_refuses_an_empty_report(tmp_path):
     empty.write_text('')
 
     result = subprocess.run(
-        [KS, 'reviewed', empty], cwd=repo, capture_output=True, text=True
+        [KS, 'reviewed', '--commit', 'HEAD', empty],
+        cwd=repo,
+        capture_output=True,
+        text=True,
     )
 
     assert result.returncode == 2
@@ -247,3 +254,15 @@ def test_with_no_recorded_session_start_every_branch_commit_counts(tmp_path):
     commit(repo, 'theirs', OLD)
 
     assert sent_back(stop(repo, tmp_path, 'The cause is the TTL.'))
+
+
+def test_ks_reviewed_requires_the_commit_the_reviewer_saw(tmp_path):
+    repo, _, _ = branch_with_work(tmp_path)
+    report = tmp_path / 'review.txt'
+    report.write_text('no findings')
+
+    result = subprocess.run(
+        [KS, 'reviewed', report], cwd=repo, capture_output=True, text=True
+    )
+
+    assert result.returncode == 2

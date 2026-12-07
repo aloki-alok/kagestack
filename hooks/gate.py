@@ -1,6 +1,7 @@
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -24,7 +25,8 @@ def git(*args):
 
 def ks_command(*args):
     root = os.environ.get('CLAUDE_PLUGIN_ROOT') or str(Path(__file__).parent.parent)
-    return f'uv run --quiet --frozen --no-dev --project "{root}" ks {" ".join(args)}'
+    project = shlex.quote(root)
+    return f'uv run --quiet --frozen --no-dev --project {project} ks {" ".join(args)}'
 
 
 def is_ancestor(older, newer):
