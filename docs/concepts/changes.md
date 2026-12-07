@@ -9,12 +9,20 @@ flowchart TD
   G --> H["Nov 26: risky diffs get reviewers on two models, long runs keep a decision log"]
   H --> I["Nov 28: ks check sends back swallowed errors, any and deep nesting, ks pr-watch waits on a pull request, TypeScript and Python rules"]
   I --> J["Nov 30: ks check sends back a broad except that hides the error"]
-  J --> K["Dec 7: proof and review are gates, not reminders"]:::check
+  J --> K["Dec 7: proof and review are gates, not reminders"]
+  K --> L["Dec 7: what the commits touch picks the reviewer"]:::check
 ```
 
 # Changes, release by release
 
 kagestack changes almost every day, and I kept losing track of why. So each release here says what you or an agent saw before it, what changed, why, and the test behind it. The ideas that tied in a blind test are here too, marked as not shipped, because a failed idea is still worth remembering.
+
+## 0.41.0 · Dec 7 · What the commits touch picks the reviewer
+
+- **Before:** Every turn that added commits spent one reviewer on the session's model, so a README typo cost as much as a billing change.
+- **After:** The hook reads the changed paths. Commits that only touch `.md` or `.rst` need no review. A path that matches a glob in the repo's own `.kagestack/risky-paths` gets the `interrogate` playbook with an Opus reviewer. Everything else gets one Sonnet reviewer. The list counts as it was at the last reviewed commit and as it is now, and a change to the list is risky itself, so editing it can't skip the stronger review. `interrogate` now saves its report with `ks reviewed`.
+- **Why:** The agent shouldn't judge whether its own change deserves a review. kagestack ships no list of risky words, because only the repo knows which of its paths move money or data. A word list guessed at other repos' folder names and was cut in review.
+- **Proof:** `uv run --locked pytest tests/test_review_hook.py tests/test_plugin.py`: 43 pass. Two-edit checks on renames, the text-only skip, the glob read and the read at the last reviewed commit each fail a test. Runs on macOS's system `python3` 3.9. Not an eval: a hook with exact inputs and outputs.
 
 ## 0.40.0 · Dec 7 · Proof and review are gates, not reminders
 
