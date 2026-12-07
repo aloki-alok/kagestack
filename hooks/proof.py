@@ -3,6 +3,8 @@ import os
 import re
 import subprocess
 import sys
+import time
+from pathlib import Path
 
 ESCAPE = re.compile(r'\bnot verified\b', re.I)
 SESSION_ID = re.compile(r'[\w-]+')
@@ -23,28 +25,36 @@ def proof_path(name):
     )
 
 
-def baseline_path(event):
+def session_start_path(event):
     session = event.get('session_id')
-    if isinstance(session, str) and SESSION_ID.fullmatch(session):
-        return proof_path(f'sessions/{session}')
-    return ''
+    if not isinstance(session, str) or not SESSION_ID.fullmatch(session):
+        return None
+    cache = os.environ.get('XDG_CACHE_HOME') or os.path.expanduser('~/.cache')
+    return Path(cache) / 'kagestack' / 'sessions' / session
 
 
-def record_baseline(event):
-    head = git('rev-parse', '--verify', '--quiet', 'HEAD')
-    path = baseline_path(event)
-    if head and path and not os.path.exists(path):
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, 'w') as baseline:
-            baseline.write(head)
+def record_session_start(event):
+    path = session_start_path(event)
+    if path is None or path.exists():
+        return
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(str(int(time.time())))
+    except OSError:
+        return
 
 
-def head_at_prompt(event):
-    path = baseline_path(event)
-    if not path or not os.path.isfile(path):
-        return ''
-    with open(path) as baseline:
-        return baseline.read().strip()
+def session_start(event):
+    path = session_start_path(event)
+    try:
+        return int(path.read_text()) if path else 0
+    except (OSError, ValueError):
+        return 0
+
+
+def made_since(base, head, start):
+    times = git('log', '--format=%ct', f'{base}..{head}').split()
+    return any(int(stamp) >= start for stamp in times)
 
 
 def unproven_head(event):
@@ -57,7 +67,7 @@ def unproven_head(event):
         ),
         '',
     )
-    if not base or base == head or head_at_prompt(event) == head:
+    if not base or base == head or not made_since(base, head, session_start(event)):
         return ''
     folder = proof_path(head)
     return '' if os.path.isdir(folder) and os.listdir(folder) else head
@@ -89,7 +99,7 @@ def main():
     if not isinstance(event, dict):
         return
     if sys.argv[1:] == ['baseline']:
-        record_baseline(event)
+        record_session_start(event)
     else:
         send_back_unproven(event)
 

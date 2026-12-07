@@ -2,6 +2,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -16,24 +17,36 @@ def git(repo, *args):
     ).stdout.strip()
 
 
-def commit(repo, name):
+OLD = {
+    'GIT_COMMITTER_DATE': '2020-01-01T00:00:00',
+    'GIT_AUTHOR_DATE': '2020-01-01T00:00:00',
+}
+
+
+def commit(repo, name, env=None):
     (repo / name).write_text(name)
     git(repo, 'add', name)
-    git(repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', name)
+    subprocess.run(
+        ['git', '-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t']
+        + ['commit', '-qm', name],
+        check=True,
+        capture_output=True,
+        env={**os.environ, **(env or {})},
+    )
 
 
 def branch_with_work(tmp_path):
     repo = tmp_path / 'repo'
     git(tmp_path, 'init', '-q', '-b', 'main', str(repo))
-    commit(repo, 'base')
+    commit(repo, 'base', OLD)
     git(repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
     git(repo, 'checkout', '-qb', 'work')
-    commit(repo, 'change')
+    commit(repo, 'change', OLD)
     return repo
 
 
 def stop(repo, message, active=False, env=None):
-    clean = {k: v for k, v in os.environ.items() if not k.startswith('KS_')}
+    clean = {k: v for k, v in os.environ.items() if not k.startswith(('KS_', 'XDG_'))}
     event = {
         'hook_event_name': 'Stop',
         'stop_hook_active': active,
@@ -170,51 +183,74 @@ def test_ks_proof_refuses_an_empty_file(tmp_path):
     assert 'empty' in result.stderr
 
 
-def prompt(repo, session='s1'):
-    event = {'hook_event_name': 'UserPromptSubmit', 'session_id': session}
+def run_hook(cwd, cache, event, *args):
     return subprocess.run(
-        ['python3', HOOK, 'baseline'],
+        ['python3', HOOK, *args],
         input=json.dumps(event),
-        cwd=repo,
+        cwd=cwd,
         capture_output=True,
         text=True,
         check=True,
+        env={**os.environ, 'XDG_CACHE_HOME': str(cache)},
     ).stdout
 
 
-def stop_in_session(repo, message, session='s1'):
-    event = {
-        'hook_event_name': 'Stop',
-        'session_id': session,
-        'last_assistant_message': message,
-    }
-    return subprocess.run(
-        ['python3', HOOK],
-        input=json.dumps(event),
-        cwd=repo,
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
+def prompt(cwd, cache, session='s1'):
+    return run_hook(cwd, cache, {'session_id': session}, 'baseline')
 
 
-def test_commits_already_on_the_branch_at_the_prompt_are_not_gated(tmp_path):
+def stop_in_session(repo, cache, message, session='s1'):
+    event = {'session_id': session, 'last_assistant_message': message}
+    return run_hook(repo, cache, event)
+
+
+def test_commits_from_before_the_session_are_not_gated(tmp_path):
     repo = branch_with_work(tmp_path)
-    assert prompt(repo) == ''
+    assert prompt(repo, tmp_path / 'cache') == ''
 
-    assert stop_in_session(repo, 'The cause is the reaper TTL.') == ''
+    assert stop_in_session(repo, tmp_path / 'cache', 'The cause is the TTL.') == ''
 
 
-def test_a_commit_made_after_the_prompt_is_gated(tmp_path):
+def test_a_commit_made_during_the_session_is_gated(tmp_path):
     repo = branch_with_work(tmp_path)
-    prompt(repo)
+    prompt(repo, tmp_path / 'cache')
     commit(repo, 'mine')
 
-    assert sent_back(stop_in_session(repo, 'Shipped it.'))
+    assert sent_back(stop_in_session(repo, tmp_path / 'cache', 'Shipped it.'))
 
 
-def test_another_sessions_baseline_does_not_count(tmp_path):
+def test_a_repo_entered_after_the_first_prompt_is_still_gated(tmp_path):
     repo = branch_with_work(tmp_path)
-    prompt(repo, session='other')
+    prompt(tmp_path, tmp_path / 'cache')
+    started = tmp_path / 'cache/kagestack/sessions/s1'
+    started.write_text(str(int(time.time()) - 100))
+    stamp = f'@{int(time.time()) - 50}'
+    commit(repo, 'mine', {'GIT_COMMITTER_DATE': stamp, 'GIT_AUTHOR_DATE': stamp})
+    prompt(repo, tmp_path / 'cache')
 
-    assert sent_back(stop_in_session(repo, 'Shipped it.', session='s1'))
+    assert sent_back(stop_in_session(repo, tmp_path / 'cache', 'Shipped it.'))
+
+
+def test_checking_out_an_older_branch_is_not_gated(tmp_path):
+    repo = branch_with_work(tmp_path)
+    git(repo, 'checkout', '-q', 'main')
+    git(repo, 'checkout', '-qb', 'other')
+    commit(repo, 'theirs', OLD)
+    prompt(repo, tmp_path / 'cache')
+    git(repo, 'checkout', '-q', 'work')
+
+    assert stop_in_session(repo, tmp_path / 'cache', 'Read it.') == ''
+
+
+def test_another_sessions_start_does_not_count(tmp_path):
+    repo = branch_with_work(tmp_path)
+    prompt(repo, tmp_path / 'cache', session='other')
+
+    assert sent_back(stop_in_session(repo, tmp_path / 'cache', 'Shipped it.'))
+
+
+def test_unwritable_cache_never_breaks_a_prompt(tmp_path):
+    cache = tmp_path / 'cache'
+    cache.write_text('a file, not a folder')
+
+    assert prompt(tmp_path, cache) == ''
