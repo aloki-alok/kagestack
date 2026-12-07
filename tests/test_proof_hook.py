@@ -127,9 +127,7 @@ def test_ks_proof_prints_where_it_saved(tmp_path):
         'Read the logs. The cause is the reaper TTL.',
     ],
 )
-def test_any_reply_on_unproven_commits_is_sent_back_whatever_its_words(
-    tmp_path, reply
-):
+def test_any_reply_on_unproven_commits_is_sent_back_whatever_its_words(tmp_path, reply):
     repo = branch_with_work(tmp_path)
 
     assert sent_back(stop(repo, reply))
@@ -170,3 +168,53 @@ def test_ks_proof_refuses_an_empty_file(tmp_path):
 
     assert result.returncode == 2
     assert 'empty' in result.stderr
+
+
+def prompt(repo, session='s1'):
+    event = {'hook_event_name': 'UserPromptSubmit', 'session_id': session}
+    return subprocess.run(
+        ['python3', HOOK, 'baseline'],
+        input=json.dumps(event),
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+
+
+def stop_in_session(repo, message, session='s1'):
+    event = {
+        'hook_event_name': 'Stop',
+        'session_id': session,
+        'last_assistant_message': message,
+    }
+    return subprocess.run(
+        ['python3', HOOK],
+        input=json.dumps(event),
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+
+
+def test_commits_already_on_the_branch_at_the_prompt_are_not_gated(tmp_path):
+    repo = branch_with_work(tmp_path)
+    assert prompt(repo) == ''
+
+    assert stop_in_session(repo, 'The cause is the reaper TTL.') == ''
+
+
+def test_a_commit_made_after_the_prompt_is_gated(tmp_path):
+    repo = branch_with_work(tmp_path)
+    prompt(repo)
+    commit(repo, 'mine')
+
+    assert sent_back(stop_in_session(repo, 'Shipped it.'))
+
+
+def test_another_sessions_baseline_does_not_count(tmp_path):
+    repo = branch_with_work(tmp_path)
+    prompt(repo, session='other')
+
+    assert sent_back(stop_in_session(repo, 'Shipped it.', session='s1'))

@@ -120,3 +120,10 @@ def test_session_and_worker_rules_quote_the_doors_word_for_word():
         text = (ROOT / rules).read_text()
         for door in door_lines():
             assert door in text, f'{rules} drifted from principles.md'
+
+
+def test_prompt_hook_records_the_proof_baseline():
+    hooks = json.loads((ROOT / 'hooks/hooks.json').read_text())['hooks']
+
+    commands = [hook['command'] for hook in hooks['UserPromptSubmit'][0]['hooks']]
+    assert commands == ['python3 "${CLAUDE_PLUGIN_ROOT}/hooks/proof.py" baseline']
