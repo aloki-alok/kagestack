@@ -266,3 +266,138 @@ def test_ks_reviewed_requires_the_commit_the_reviewer_saw(tmp_path):
     )
 
     assert result.returncode == 2
+
+
+def commit_file(repo, path, env=None):
+    (repo / path).parent.mkdir(parents=True, exist_ok=True)
+    return commit(repo, path, env)
+
+
+def test_docs_only_commits_need_no_review(tmp_path):
+    repo, _, _ = branch_with_work(tmp_path)
+    reviewed(repo, tmp_path)
+    commit_file(repo, 'docs/guide.md')
+    commit_file(repo, 'docs/api.rst')
+
+    assert stop(repo, tmp_path) == ''
+
+
+def test_a_code_change_asks_for_a_sonnet_reviewer(tmp_path):
+    repo, _, _ = branch_with_work(tmp_path)
+    reviewed(repo, tmp_path)
+    commit_file(repo, 'docs/guide.md')
+    commit_file(repo, 'src/export.py')
+
+    reason = sent_back(stop(repo, tmp_path))
+    assert 'model sonnet' in reason
+    assert 'interrogate' not in reason
+
+
+def declare_risky(repo, *globs):
+    (repo / '.kagestack').mkdir(exist_ok=True)
+    (repo / '.kagestack/risky-paths').write_text('\n'.join(globs) + '\n')
+
+
+def test_a_path_the_repo_declares_risky_asks_for_interrogate_on_opus(tmp_path):
+    repo, _, _ = branch_with_work(tmp_path)
+    declare_risky(repo, 'app/billing/*', '*migrations/*')
+    reviewed(repo, tmp_path)
+    commit_file(repo, 'app/billing/charge.py')
+    commit_file(repo, 'db/migrations/0042_add_column.py')
+
+    reason = sent_back(stop(repo, tmp_path))
+    assert 'model opus' in reason
+    assert 'interrogate' in reason
+    assert 'app/billing/charge.py, db/migrations/0042_add_column.py' in reason
+
+
+def test_with_no_declared_risky_paths_every_code_change_gets_sonnet(tmp_path):
+    repo, _, _ = branch_with_work(tmp_path)
+    reviewed(repo, tmp_path)
+    commit_file(repo, 'app/billing/charge.py')
+
+    assert 'model sonnet' in sent_back(stop(repo, tmp_path))
+
+
+def test_renaming_a_risky_file_to_text_still_asks_for_interrogate(tmp_path):
+    repo, _, _ = branch_with_work(tmp_path)
+    declare_risky(repo, 'src/billing.py')
+    commit_file(repo, 'src/billing.py')
+    reviewed(repo, tmp_path)
+    git(repo, 'mv', 'src/billing.py', 'notes.md')
+    git(repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'mv')
+
+    assert 'interrogate' in sent_back(stop(repo, tmp_path))
+
+
+def test_requirements_txt_is_code_not_text(tmp_path):
+    repo, _, _ = branch_with_work(tmp_path)
+    reviewed(repo, tmp_path)
+    commit_file(repo, 'requirements.txt')
+
+    assert sent_back(stop(repo, tmp_path))
+
+
+def test_a_commit_with_no_changed_paths_needs_no_review(tmp_path):
+    repo, _, _ = branch_with_work(tmp_path)
+    reviewed(repo, tmp_path)
+    git(
+        repo,
+        '-c',
+        'user.name=t',
+        '-c',
+        'user.email=t@t',
+        'commit',
+        '-q',
+        '--allow-empty',
+        '-m',
+        'empty',
+    )
+
+    assert stop(repo, tmp_path) == ''
+
+
+def commit_risky_list(repo, *globs):
+    declare_risky(repo, *globs)
+    git(repo, 'add', '.kagestack/risky-paths')
+    git(repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'list')
+
+
+def test_shrinking_the_risky_list_in_the_same_commits_still_asks_for_opus(tmp_path):
+    repo, _, _ = branch_with_work(tmp_path)
+    commit_risky_list(repo, 'app/billing/*')
+    reviewed(repo, tmp_path)
+    commit_risky_list(repo, 'nothing/*')
+    commit_file(repo, 'app/billing/charge.py')
+
+    reason = sent_back(stop(repo, tmp_path))
+    assert 'app/billing/charge.py' in reason
+    assert '.kagestack/risky-paths' in reason
+
+
+def test_a_folder_with_a_trailing_slash_and_comment_lines_work(tmp_path):
+    repo, _, _ = branch_with_work(tmp_path)
+    commit_risky_list(repo, '# money moves here', 'app/billing/')
+    reviewed(repo, tmp_path)
+    commit_file(repo, 'app/billing/charge.py')
+
+    reason = sent_back(stop(repo, tmp_path))
+    assert 'model opus' in reason
+    assert '# money' not in reason
+
+
+def test_a_commit_that_only_edits_the_risky_list_asks_for_interrogate(tmp_path):
+    repo, _, _ = branch_with_work(tmp_path)
+    reviewed(repo, tmp_path)
+    commit_risky_list(repo, 'nothing/*')
+
+    assert 'interrogate' in sent_back(stop(repo, tmp_path))
+
+
+def test_a_commented_out_glob_is_not_risky(tmp_path):
+    repo, _, _ = branch_with_work(tmp_path)
+    commit_risky_list(repo, '# app/billing/*')
+    reviewed(repo, tmp_path)
+    commit_file(repo, 'app/billing/charge.py')
+
+    assert 'model sonnet' in sent_back(stop(repo, tmp_path))
