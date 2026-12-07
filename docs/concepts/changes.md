@@ -8,12 +8,20 @@ flowchart TD
   F --> G["Nov 26: ks check reads yaml, css and shell comments, ks stuck says why a pull request waits, big features run as sprints"]
   G --> H["Nov 26: risky diffs get reviewers on two models, long runs keep a decision log"]
   H --> I["Nov 28: ks check sends back swallowed errors, any and deep nesting, ks pr-watch waits on a pull request, TypeScript and Python rules"]
-  I --> J["Nov 30: ks check sends back a broad except that hides the error"]:::check
+  I --> J["Nov 30: ks check sends back a broad except that hides the error"]
+  J --> K["Dec 7: proof and review are gates, not reminders"]:::check
 ```
 
 # Changes, release by release
 
 kagestack changes almost every day, and I kept losing track of why. So each release here says what you or an agent saw before it, what changed, why, and the test behind it. The ideas that tied in a blind test are here too, marked as not shipped, because a failed idea is still worth remembering.
+
+## 0.40.0 · Dec 7 · Proof and review are gates, not reminders
+
+- **Before:** "Done means proven" and "a fresh agent reviews the work" were rules in text. An agent working fast could report work as finished with no proof, and the review hook asked once, only when you were watching, so unattended runs shipped commits nobody else read. The rule for when to ask lived in six places with four different lists.
+- **After:** A turn that ends on commits made this session can't finish until proof is saved with `ks proof <file>` and a fresh reviewer's report with `ks reviewed --commit <sha> <file>`. If either can't happen, the reply has to say "not verified" or "not reviewed" and why. A fix after a review gets its own review. Both gates run in unattended sessions too. One-way and two-way doors are defined once in `principles.md`, and the decide hook, session rules and worker rules all quote that definition.
+- **Why:** A rule an agent has to remember gets skipped at speed. A check in code doesn't. Matching words like "done" in the reply leaked both ways in review ("Tests are done, 3 failed" was blocked, "Shipped it" passed), so the gates check state: proof and review exist for the commit, or the reply says they don't.
+- **Proof:** `uv run --locked pytest tests/test_proof_hook.py tests/test_review_hook.py tests/test_plugin.py tests/test_decide_hook.py`. Every behavior test went red first, and two-edit checks on each rule fail when the rule is broken. Five fresh reviews across the three pull requests (#95, #96, #97). Not an eval: these are hooks with exact inputs and outputs. Not proven: how Claude Code merges two blocking Stop hooks in one turn. Both gates check that a file exists, not that the proof or review is right.
 
 ## 0.39.1 · Dec 6 · The issue number follows the work
 
