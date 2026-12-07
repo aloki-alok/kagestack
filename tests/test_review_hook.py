@@ -266,3 +266,47 @@ def test_ks_reviewed_requires_the_commit_the_reviewer_saw(tmp_path):
     )
 
     assert result.returncode == 2
+
+
+def commit_file(repo, path, env=None):
+    (repo / path).parent.mkdir(parents=True, exist_ok=True)
+    return commit(repo, path, env)
+
+
+def test_docs_only_commits_need_no_review(tmp_path):
+    repo, _, _ = branch_with_work(tmp_path)
+    reviewed(repo, tmp_path)
+    commit_file(repo, 'docs/guide.md')
+    commit_file(repo, 'NOTES.txt')
+
+    assert stop(repo, tmp_path) == ''
+
+
+def test_a_code_change_asks_for_a_sonnet_reviewer(tmp_path):
+    repo, _, _ = branch_with_work(tmp_path)
+    reviewed(repo, tmp_path)
+    commit_file(repo, 'docs/guide.md')
+    commit_file(repo, 'src/export.py')
+
+    reason = sent_back(stop(repo, tmp_path))
+    assert 'model sonnet' in reason
+    assert 'interrogate' not in reason
+
+
+def test_a_risky_path_asks_for_interrogate_on_opus(tmp_path):
+    repo, _, _ = branch_with_work(tmp_path)
+    reviewed(repo, tmp_path)
+    commit_file(repo, 'app/billing/charge.py')
+
+    reason = sent_back(stop(repo, tmp_path))
+    assert 'model opus' in reason
+    assert 'interrogate' in reason
+    assert 'app/billing/charge.py' in reason
+
+
+def test_a_migration_counts_as_risky(tmp_path):
+    repo, _, _ = branch_with_work(tmp_path)
+    reviewed(repo, tmp_path)
+    commit_file(repo, 'db/migrations/0042_add_column.sql')
+
+    assert 'interrogate' in sent_back(stop(repo, tmp_path))
