@@ -384,3 +384,20 @@ def test_a_folder_with_a_trailing_slash_and_comment_lines_work(tmp_path):
     reason = sent_back(stop(repo, tmp_path))
     assert 'model opus' in reason
     assert '# money' not in reason
+
+
+def test_a_commit_that_only_edits_the_risky_list_asks_for_interrogate(tmp_path):
+    repo, _, _ = branch_with_work(tmp_path)
+    reviewed(repo, tmp_path)
+    commit_risky_list(repo, 'nothing/*')
+
+    assert 'interrogate' in sent_back(stop(repo, tmp_path))
+
+
+def test_a_commented_out_glob_is_not_risky(tmp_path):
+    repo, _, _ = branch_with_work(tmp_path)
+    commit_risky_list(repo, '# app/billing/*')
+    reviewed(repo, tmp_path)
+    commit_file(repo, 'app/billing/charge.py')
+
+    assert 'model sonnet' in sent_back(stop(repo, tmp_path))

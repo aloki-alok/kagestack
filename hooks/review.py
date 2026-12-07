@@ -23,7 +23,7 @@ def risky_globs(start):
     top = gate.git('rev-parse', '--show-toplevel')
     text = gate.git('show', f'{start}:{RISKY_PATHS}') + '\n' + read_working_list(top)
     lines = [line.strip() for line in text.splitlines()]
-    globs = [line for line in lines if line and not line.startswith('#')]
+    globs = [line for line in lines if line]
     return [glob + '*' if glob.endswith('/') else glob for glob in globs]
 
 
