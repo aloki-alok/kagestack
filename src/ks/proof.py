@@ -23,6 +23,10 @@ def proof(args):
     if missing:
         print(f'ks: no such file: {", ".join(missing)}', file=sys.stderr)
         return 2
+    empty = [str(file) for file in args.files if file.stat().st_size == 0]
+    if empty:
+        print(f'ks: empty file is not proof: {", ".join(empty)}', file=sys.stderr)
+        return 2
     head = git('rev-parse', 'HEAD')
     folder = Path(
         git(

@@ -4,6 +4,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 HOOK = Path(__file__).parent.parent / 'hooks/proof.py'
 KS = Path(sys.executable).parent / 'ks'
 
@@ -126,3 +128,70 @@ def test_ks_proof_prints_where_it_saved(tmp_path):
 
     assert saved.parent.name == head
     assert saved.read_bytes() == b'png'
+
+
+@pytest.mark.parametrize(
+    'reply',
+    [
+        'Done. Screenshot attached.',
+        'Fixed, 1,213 stuck calls now dial.',
+        'Merged and deployed.',
+        'I fixed the export and pushed it.',
+        'The pull request is merged.',
+        'The new page is live.',
+        'Ran the job again and it works now.',
+    ],
+)
+def test_each_form_of_claim_is_sent_back(tmp_path, reply):
+    repo = branch_with_work(tmp_path)
+
+    assert sent_back(stop(repo, reply))
+
+
+@pytest.mark.parametrize(
+    'reply',
+    [
+        'Once the build is done I will check the logs.',
+        'Done when every slice is green.',
+        'Which row is fixed in the table?',
+        'The fixed width layout breaks on phones.',
+        'Nothing is done on the export yet.',
+        'This cannot be fixed without a migration.',
+        'Merged PRs list shows three open.',
+        'The job reads the `done` flag.',
+        'The dialog says "Shipped!" when it finishes.',
+    ],
+)
+def test_ordinary_words_that_are_not_claims_finish(tmp_path, reply):
+    repo = branch_with_work(tmp_path)
+
+    assert stop(repo, reply) == ''
+
+
+def test_not_verified_always_finishes_so_the_agent_can_escape(tmp_path):
+    repo = branch_with_work(tmp_path)
+
+    assert stop(repo, 'Not verified: the fix is merged but I had no data.') == ''
+
+
+@pytest.mark.parametrize('event', ['[]', 'null', '{"last_assistant_message": 5}'])
+def test_input_of_the_wrong_shape_finishes(tmp_path, event):
+    repo = branch_with_work(tmp_path)
+    result = subprocess.run(
+        ['python3', HOOK], input=event, cwd=repo, capture_output=True, text=True
+    )
+
+    assert (result.returncode, result.stdout) == (0, '')
+
+
+def test_ks_proof_refuses_an_empty_file(tmp_path):
+    repo = branch_with_work(tmp_path)
+    empty = tmp_path / 'empty.txt'
+    empty.write_text('')
+
+    result = subprocess.run(
+        [KS, 'proof', empty], cwd=repo, capture_output=True, text=True
+    )
+
+    assert result.returncode == 2
+    assert 'empty' in result.stderr
