@@ -338,7 +338,7 @@ def test_requirements_txt_is_code_not_text(tmp_path):
     assert sent_back(stop(repo, tmp_path))
 
 
-def test_a_change_undone_in_the_same_session_needs_no_review(tmp_path):
+def test_a_commit_with_no_changed_paths_needs_no_review(tmp_path):
     repo, _, _ = branch_with_work(tmp_path)
     reviewed(repo, tmp_path)
     git(
@@ -355,3 +355,32 @@ def test_a_change_undone_in_the_same_session_needs_no_review(tmp_path):
     )
 
     assert stop(repo, tmp_path) == ''
+
+
+def commit_risky_list(repo, *globs):
+    declare_risky(repo, *globs)
+    git(repo, 'add', '.kagestack/risky-paths')
+    git(repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'list')
+
+
+def test_shrinking_the_risky_list_in_the_same_commits_still_asks_for_opus(tmp_path):
+    repo, _, _ = branch_with_work(tmp_path)
+    commit_risky_list(repo, 'app/billing/*')
+    reviewed(repo, tmp_path)
+    commit_risky_list(repo, 'nothing/*')
+    commit_file(repo, 'app/billing/charge.py')
+
+    reason = sent_back(stop(repo, tmp_path))
+    assert 'app/billing/charge.py' in reason
+    assert '.kagestack/risky-paths' in reason
+
+
+def test_a_folder_with_a_trailing_slash_and_comment_lines_work(tmp_path):
+    repo, _, _ = branch_with_work(tmp_path)
+    commit_risky_list(repo, '# money moves here', 'app/billing/')
+    reviewed(repo, tmp_path)
+    commit_file(repo, 'app/billing/charge.py')
+
+    reason = sent_back(stop(repo, tmp_path))
+    assert 'model opus' in reason
+    assert '# money' not in reason

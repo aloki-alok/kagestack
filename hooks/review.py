@@ -9,16 +9,26 @@ import gate
 
 ESCAPE = re.compile(r'\bnot reviewed\b', re.I)
 TEXT_ONLY = ('.md', '.rst')
-RISKY_PATHS = Path('.kagestack') / 'risky-paths'
+RISKY_PATHS = '.kagestack/risky-paths'
 
 
-def risky_globs():
-    top = gate.git('rev-parse', '--show-toplevel')
+def read_working_list(top):
     try:
-        lines = (Path(top) / RISKY_PATHS).read_text().splitlines() if top else []
+        return (Path(top) / RISKY_PATHS).read_text() if top else ''
     except OSError:
-        return []
-    return [line.strip() for line in lines if line.strip()]
+        return ''
+
+
+def risky_globs(start):
+    top = gate.git('rev-parse', '--show-toplevel')
+    text = gate.git('show', f'{start}:{RISKY_PATHS}') + '\n' + read_working_list(top)
+    lines = [line.strip() for line in text.splitlines()]
+    globs = [line for line in lines if line and not line.startswith('#')]
+    return [glob + '*' if glob.endswith('/') else glob for glob in globs]
+
+
+def is_risky(path, globs):
+    return path == RISKY_PATHS or any(fnmatch(path, glob) for glob in globs)
 
 
 def last_reviewed(base, head):
@@ -59,8 +69,8 @@ def send_back_unreviewed(event):
     if all(path.endswith(TEXT_ONLY) for path in changed):
         return
     commits = f'{start[:12]}..{head[:12]}'
-    globs = risky_globs()
-    risky = [path for path in changed if any(fnmatch(path, glob) for glob in globs)]
+    globs = risky_globs(start)
+    risky = [path for path in changed if is_risky(path, globs)]
     reason = (
         f'{reviewer(commits, risky)} '
         f"Give the reviewer {brief_path()} to read first, the user's request and "
