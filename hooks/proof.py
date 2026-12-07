@@ -16,7 +16,12 @@ def judged_pass(head):
     if not folder or not os.path.isdir(folder):
         return False
     records = [n for n in os.listdir(folder) if n.startswith(JUDGED)]
-    return any(verdict_of(os.path.join(folder, n)).startswith('PASS') for n in records)
+    return any(passed(verdict_of(os.path.join(folder, n))) for n in records)
+
+
+def passed(verdict):
+    first = verdict.splitlines()[0] if verdict else ''
+    return first.strip(' *_`').upper() == 'PASS'
 
 
 def verdict_of(path):

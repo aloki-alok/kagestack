@@ -264,5 +264,6 @@ def test_a_record_without_a_pass_verdict_is_not_proof(tmp_path):
     folder.mkdir(parents=True)
     (folder / 'run-1.json').write_text('')
     (folder / 'run-2.json').write_text('{"verdict": "FAIL"}')
+    (folder / 'run-3.json').write_text('{"verdict": "PASSED"}')
 
     assert sent_back(stop(repo, 'Done.'))
