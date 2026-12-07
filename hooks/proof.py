@@ -9,12 +9,31 @@ ESCAPE = re.compile(r'\bnot verified\b', re.I)
 JUDGED = ('run-', 'judged-')
 
 
+def judged_pass(head):
+    folder = gate.git(
+        'rev-parse', '--path-format=absolute', '--git-path', f'kagestack-proof/{head}'
+    )
+    if not folder or not os.path.isdir(folder):
+        return False
+    records = [n for n in os.listdir(folder) if n.startswith(JUDGED)]
+    return any(verdict_of(os.path.join(folder, n)).startswith('PASS') for n in records)
+
+
+def verdict_of(path):
+    try:
+        with open(path) as record:
+            verdict = json.load(record).get('verdict', '')
+    except (OSError, ValueError, AttributeError):
+        return ''
+    return verdict if isinstance(verdict, str) else ''
+
+
 def send_back_unproven(event):
     message = event.get('last_assistant_message')
     if not isinstance(message, str) or ESCAPE.search(message):
         return
     _, head = gate.session_work(event)
-    if not head or gate.saved('proof', head, JUDGED):
+    if not head or judged_pass(head):
         return
     outcome = '--done-when "<what a user sees when it works>"'
     run = gate.ks_command('proof', outcome, '--run "<command>"')

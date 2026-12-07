@@ -255,3 +255,14 @@ def test_unwritable_cache_never_breaks_a_prompt(tmp_path):
     cache.write_text('a file, not a folder')
 
     assert prompt(tmp_path, cache) == ''
+
+
+def test_a_record_without_a_pass_verdict_is_not_proof(tmp_path):
+    repo = branch_with_work(tmp_path)
+    head = git(repo, 'rev-parse', 'HEAD')
+    folder = repo / '.git/kagestack-proof' / head
+    folder.mkdir(parents=True)
+    (folder / 'run-1.json').write_text('')
+    (folder / 'run-2.json').write_text('{"verdict": "FAIL"}')
+
+    assert sent_back(stop(repo, 'Done.'))

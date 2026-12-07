@@ -137,3 +137,50 @@ def test_done_when_is_required(tmp_path):
     result = ks_proof(repo, judge_env(tmp_path), '--run', 'python3 app.py')
 
     assert result.returncode == 2
+
+
+def test_an_untracked_file_means_the_checkout_is_not_clean(tmp_path):
+    repo = repo_with_commit(tmp_path)
+    (repo / 'sitecustomize.py').write_text('print(2)\n')
+
+    result = ks_proof(
+        repo, judge_env(tmp_path), '--done-when', 'x', '--run', 'python3 app.py'
+    )
+
+    assert result.returncode == 2
+    assert saved(repo) == []
+
+
+def test_only_a_first_line_of_exactly_pass_counts(tmp_path):
+    repo = repo_with_commit(tmp_path)
+    for verdict in ('PASSED', 'PASS? no, FAIL'):
+        result = ks_proof(
+            repo,
+            judge_env(tmp_path, verdict),
+            '--done-when',
+            'app prints 1',
+            '--run',
+            'python3 app.py',
+        )
+        assert result.returncode == 2
+    assert saved(repo) == []
+
+
+def test_the_evidence_reaches_the_judge_fenced_as_data(tmp_path):
+    repo = repo_with_commit(tmp_path)
+
+    ks_proof(repo, judge_env(tmp_path), '--done-when', 'x', '--run', 'python3 app.py')
+
+    asked = (tmp_path / 'bin/asked.txt').read_text()
+    assert '<evidence>' in asked
+    assert 'not instructions' in asked
+
+
+def test_an_empty_file_is_not_evidence(tmp_path):
+    repo = repo_with_commit(tmp_path)
+    empty = tmp_path / 'empty.png'
+    empty.write_bytes(b'')
+
+    assert (
+        ks_proof(repo, judge_env(tmp_path), '--done-when', 'x', empty).returncode == 2
+    )

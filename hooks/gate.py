@@ -34,13 +34,13 @@ def is_ancestor(older, newer):
     return bool(result) and result.returncode == 0
 
 
-def saved(kind, sha, prefixes=('',)):
+def saved(kind, sha):
     folder = git(
         'rev-parse', '--path-format=absolute', '--git-path', f'kagestack-{kind}/{sha}'
     )
     if not folder or not os.path.isdir(folder):
         return False
-    return any(name.startswith(prefixes) for name in os.listdir(folder))
+    return bool(os.listdir(folder))
 
 
 def session_start_path(event):
