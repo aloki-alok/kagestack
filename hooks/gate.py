@@ -22,6 +22,11 @@ def git(*args):
     return result.stdout.strip() if result and result.returncode == 0 else ''
 
 
+def ks_command(*args):
+    root = os.environ.get('CLAUDE_PLUGIN_ROOT') or str(Path(__file__).parent.parent)
+    return f'uv run --quiet --frozen --no-dev --project "{root}" ks {" ".join(args)}'
+
+
 def is_ancestor(older, newer):
     result = run_git('merge-base', '--is-ancestor', older, newer)
     return bool(result) and result.returncode == 0

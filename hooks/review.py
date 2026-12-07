@@ -34,8 +34,10 @@ def send_back_unreviewed(event):
         f'them, in the foreground, and wait for its report. Tell it to read '
         f"{brief_path()} first, and give it the user's request and the range "
         f'{commits}. Fix each finding it confirms with a test, and give a reason '
-        'for each one you dismiss. Then save its report to a file and run '
-        '`ks reviewed <file>`. If no review can run, write "not reviewed" and why. '
+        'for each one you dismiss. Save its report to a file and run '
+        f'`{gate.ks_command("reviewed", "--commit", head[:12], "<file>")}`, so a '
+        'later fix gets its own review. If no review can run, write "not reviewed" '
+        'and why. '
         'KS_REVIEW=0 turns this off.'
     )
     print(json.dumps({'decision': 'block', 'reason': reason}))

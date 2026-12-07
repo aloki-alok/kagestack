@@ -220,3 +220,30 @@ def test_ks_reviewed_refuses_an_empty_report(tmp_path):
     )
 
     assert result.returncode == 2
+
+
+def test_a_report_saved_after_a_fix_does_not_cover_the_fix(tmp_path):
+    repo, _, first = branch_with_work(tmp_path)
+    reason = sent_back(stop(repo, tmp_path))
+    assert f'ks reviewed --commit {first[:12]}' in reason
+    fix = commit(repo, 'fix')
+    report = tmp_path / 'review.txt'
+    report.write_text('one finding, fixed')
+    subprocess.run(
+        [KS, 'reviewed', '--commit', first[:12], report],
+        cwd=repo,
+        check=True,
+        capture_output=True,
+    )
+
+    assert f'{first[:12]}..{fix[:12]}' in sent_back(stop(repo, tmp_path))
+
+
+def test_with_no_recorded_session_start_every_branch_commit_counts(tmp_path):
+    repo = tmp_path / 'repo'
+    git(tmp_path, 'init', '-q', '-b', 'main', str(repo))
+    git(repo, 'update-ref', 'refs/remotes/origin/main', commit(repo, 'base', OLD))
+    git(repo, 'checkout', '-qb', 'work')
+    commit(repo, 'theirs', OLD)
+
+    assert sent_back(stop(repo, tmp_path, 'The cause is the TTL.'))

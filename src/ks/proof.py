@@ -19,15 +19,22 @@ def add_arguments(command):
     )
 
 
+def add_reviewed_arguments(command):
+    add_arguments(command)
+    command.add_argument(
+        '--commit', default='HEAD', help='the last commit the reviewer saw'
+    )
+
+
 def proof(args):
-    return save('proof', args.files)
+    return save('proof', args.files, 'HEAD')
 
 
 def reviewed(args):
-    return save('review', args.files)
+    return save('review', args.files, args.commit)
 
 
-def save(kind, files):
+def save(kind, files, commit):
     missing = [str(file) for file in files if not file.is_file()]
     if missing:
         print(f'ks: no such file: {", ".join(missing)}', file=sys.stderr)
@@ -36,7 +43,7 @@ def save(kind, files):
     if empty:
         print(f'ks: empty file: {", ".join(empty)}', file=sys.stderr)
         return 2
-    head = git('rev-parse', 'HEAD')
+    head = git('rev-parse', '--verify', f'{commit}^{{commit}}')
     folder = Path(
         git(
             'rev-parse',

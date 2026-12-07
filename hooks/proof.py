@@ -18,7 +18,8 @@ def send_back_unproven(event):
     reason = (
         f'Commit {head[:12]} has no proof, so this reply cannot report it as '
         'working. Drive the change the way a user does, save the screenshot or '
-        'command output with `ks proof <file>`, then finish. If you cannot prove '
+        f'command output with `{gate.ks_command("proof", "<file>")}`, then finish. '
+        'If you cannot prove '
         'it, write "not verified" and why: a reply with those words always '
         'finishes. KS_PROOF=0 turns this off.'
     )
