@@ -7,6 +7,9 @@ from ks.check import check, ci
 from ks.doctor import doctor
 from ks.githook import git_hook
 from ks.package import package
+from ks.proof import SUMMARY as PROOF_SUMMARY
+from ks.proof import add_arguments as add_proof_arguments
+from ks.proof import proof
 from ks.prwatch import SUMMARY as PR_WATCH_SUMMARY
 from ks.prwatch import add_arguments as add_pr_watch_arguments
 from ks.prwatch import pr_watch
@@ -30,7 +33,7 @@ def add_scope(command):
     return scope
 
 
-def main():
+def build_parser():
     parser = argparse.ArgumentParser(
         prog='ks',
         description='checks and playbooks that keep coding agents writing clean code',
@@ -46,6 +49,11 @@ def main():
         parsed.set_defaults(run=run)
         return parsed
 
+    add_commands(command)
+    return parser
+
+
+def add_commands(command):
     setup_command = command(
         'setup', setup, 'write kagestack.toml and a CI job pinned to this release'
     )
@@ -72,6 +80,7 @@ def main():
     ).add_argument('--check', action='store_true', help='fail if they are stale')
     add_stuck_arguments(command('stuck', stuck, STUCK_SUMMARY))
     add_pr_watch_arguments(command('pr-watch', pr_watch, PR_WATCH_SUMMARY))
+    add_proof_arguments(command('proof', proof, PROOF_SUMMARY))
     command('tools', tools, 'name faster, maintained replacements for old dev tools')
     add_screen_arguments(
         command(
@@ -80,7 +89,10 @@ def main():
             'screenshot a page on phones and desktops in every browser engine, and list its layout and console problems',
         )
     )
-    args = parser.parse_args()
+
+
+def main():
+    args = build_parser().parse_args()
     try:
         return args.run(args)
     except subprocess.CalledProcessError as error:
