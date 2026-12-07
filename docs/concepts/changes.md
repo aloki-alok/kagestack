@@ -10,12 +10,20 @@ flowchart TD
   H --> I["Nov 28: ks check sends back swallowed errors, any and deep nesting, ks pr-watch waits on a pull request, TypeScript and Python rules"]
   I --> J["Nov 30: ks check sends back a broad except that hides the error"]
   J --> K["Dec 7: proof and review are gates, not reminders"]
-  K --> L["Dec 7: what the commits touch picks the reviewer"]:::check
+  K --> L["Dec 7: what the commits touch picks the reviewer"]
+  L --> M["Dec 7: proof is judged, not just present"]:::check
 ```
 
 # Changes, release by release
 
 kagestack changes almost every day, and I kept losing track of why. So each release here says what you or an agent saw before it, what changed, why, and the test behind it. The ideas that tied in a blind test are here too, marked as not shipped, because a failed idea is still worth remembering.
+
+## 0.42.0 · Dec 7 · Proof is judged, not just present
+
+- **Before:** Any non-empty file counted as proof, so a typed note or an unrelated screenshot passed the gate, and someone still had to look at every proof.
+- **After:** `ks proof --done-when "<outcome>"` takes either `--run "<command>"`, which ks runs itself on a clean checkout of the commit, or a screenshot or report. A fresh headless Claude judge on Sonnet compares the evidence to the outcome, and only a first line of exactly PASS is saved. The proof gate counts only records with a PASS verdict. The evidence reaches the judge inside a fence with a random tag for each call.
+- **Why:** Real output shows a command ran, not that it shows the outcome, so `--run "true"` would have proved anything. The judge closes that gap without a person.
+- **Proof:** `uv run --locked pytest tests/test_proof_command.py tests/test_proof_hook.py`, with a fake `claude` on PATH. The real judge passed "the proof command tests all pass" against the real pytest output, and failed "the dashboard shows a new billing chart" against the same output. Still open: the agent writes `--done-when`, so it has to come from the issue, and a screenshot isn't tied to the commit.
 
 ## 0.41.0 · Dec 7 · What the commits touch picks the reviewer
 
