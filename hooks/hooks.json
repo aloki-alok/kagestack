@@ -1,5 +1,5 @@
 {
-  "description": "point each session at the matching playbook, ask for a handoff after the third compaction, give plain worker subagents the worker rules, send back an edit that adds a comment, a skipped test, a function over 60 lines, a swallowed error, an any type or a block nested 4 deep, send a foreground wait loop to the background, review new commits when an interactive turn ends, send back a turn that ends on commits made since the prompt with no proof saved by ks proof unless it says not verified, and send a reply that ends by asking back to decide",
+  "description": "point each session at the matching playbook, ask for a handoff after the third compaction, give plain worker subagents the worker rules, send back an edit that adds a comment, a skipped test, a function over 60 lines, a swallowed error, an any type or a block nested 4 deep, send a foreground wait loop to the background, send back a turn that ends on commits made this session until a fresh review is saved with ks reviewed and proof with ks proof, unless the reply says not reviewed or not verified, and send a reply that ends by asking back to decide",
   "hooks": {
     "SessionStart": [
       {
@@ -36,7 +36,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh \"${CLAUDE_PLUGIN_ROOT}/hooks/review.sh\""
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/review.py\""
           },
           {
             "type": "command",
@@ -54,7 +54,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/proof.py\" baseline"
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/gate.py\""
           }
         ]
       }

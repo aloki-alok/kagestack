@@ -95,11 +95,11 @@ def test_stop_hooks_run_the_review_proof_and_decide_scripts():
 
     commands = [hook['command'] for hook in hooks['Stop'][0]['hooks']]
     assert commands == [
-        'sh "${CLAUDE_PLUGIN_ROOT}/hooks/review.sh"',
+        'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/review.py"',
         'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/proof.py"',
         'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/decide.py"',
     ]
-    assert (ROOT / 'hooks/review.sh').is_file()
+    assert (ROOT / 'hooks/review.py').is_file()
     assert (ROOT / 'hooks/proof.py').is_file()
     assert (ROOT / 'hooks/decide.py').is_file()
 
@@ -126,4 +126,4 @@ def test_prompt_hook_records_the_proof_baseline():
     hooks = json.loads((ROOT / 'hooks/hooks.json').read_text())['hooks']
 
     commands = [hook['command'] for hook in hooks['UserPromptSubmit'][0]['hooks']]
-    assert commands == ['python3 "${CLAUDE_PLUGIN_ROOT}/hooks/proof.py" baseline']
+    assert commands == ['python3 "${CLAUDE_PLUGIN_ROOT}/hooks/gate.py"']
