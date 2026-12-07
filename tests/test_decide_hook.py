@@ -88,3 +88,37 @@ def test_input_it_cannot_read_finishes():
     )
 
     assert (result.returncode, result.stdout) == (0, '')
+
+
+def test_send_back_reads_the_one_way_door_at_runtime(tmp_path):
+    (tmp_path / 'hooks').mkdir()
+    (tmp_path / 'src/ks').mkdir(parents=True)
+    (tmp_path / 'hooks/decide.py').write_text(HOOK.read_text())
+    (tmp_path / 'src/ks/principles.md').write_text('- **One-way door: test.** X.\n')
+    event = json.dumps({'last_assistant_message': 'Want me to merge it?'})
+
+    served = subprocess.run(
+        ['python3', tmp_path / 'hooks/decide.py'],
+        input=event,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+
+    assert '**One-way door: test.** X.' in sent_back(served)
+
+
+def test_missing_principles_still_sends_back(tmp_path):
+    (tmp_path / 'hooks').mkdir()
+    (tmp_path / 'hooks/decide.py').write_text(HOOK.read_text())
+    event = json.dumps({'last_assistant_message': 'Want me to merge it?'})
+
+    served = subprocess.run(
+        ['python3', tmp_path / 'hooks/decide.py'],
+        input=event,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout
+
+    assert sent_back(served)

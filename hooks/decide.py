@@ -14,13 +14,16 @@ OFFER = re.compile(
 PRINCIPLES = Path(__file__).resolve().parent.parent / 'src/ks/principles.md'
 
 
+def principle_lines():
+    try:
+        return PRINCIPLES.read_text().splitlines()
+    except OSError:
+        return []
+
+
 def decide_reason():
     one_way = next(
-        (
-            line[2:]
-            for line in PRINCIPLES.read_text().splitlines()
-            if line.startswith('- **One-way door')
-        ),
+        (line[2:] for line in principle_lines() if line.startswith('- **One-way door')),
         '',
     )
     return (
