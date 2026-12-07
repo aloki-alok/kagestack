@@ -2,17 +2,23 @@ import json
 import os
 import re
 import sys
+from fnmatch import fnmatch
 from pathlib import Path
 
 import gate
 
 ESCAPE = re.compile(r'\bnot reviewed\b', re.I)
-TEXT_ONLY = ('.md', '.mdx', '.txt', '.rst')
-RISKY = re.compile(
-    r'billing|payment|stripe|invoice|wallet|credit|pricing|auth|login|password|'
-    r'token|permission|acl|role|dispatch|migrat|\.sql$',
-    re.I,
-)
+TEXT_ONLY = ('.md', '.rst')
+RISKY_PATHS = Path('.kagestack') / 'risky-paths'
+
+
+def risky_globs():
+    top = gate.git('rev-parse', '--show-toplevel')
+    try:
+        lines = (Path(top) / RISKY_PATHS).read_text().splitlines() if top else []
+    except OSError:
+        return []
+    return [line.strip() for line in lines if line.strip()]
 
 
 def last_reviewed(base, head):
@@ -30,9 +36,9 @@ def brief_path():
 def reviewer(commits, risky):
     if risky:
         return (
-            f'Commits {commits} touch {", ".join(risky)}, which can move money, '
-            'access or production data. Run the interrogate playbook on them, with '
-            'its Claude reviewer on model opus.'
+            f'Commits {commits} touch {", ".join(risky)}, which this repo lists as '
+            f'risky in {RISKY_PATHS}. Run the interrogate playbook on them, with its '
+            'Claude reviewer on model opus.'
         )
     return (
         f'Commits {commits} are not reviewed. Start one fresh subagent on model '
@@ -48,18 +54,21 @@ def send_back_unreviewed(event):
     if not head or gate.saved('review', head):
         return
     start = last_reviewed(base, head)
-    changed = gate.git('diff', '--name-only', f'{start}..{head}').split('\n')
+    listed = gate.git('diff', '--name-only', '--no-renames', '-z', f'{start}..{head}')
+    changed = [path for path in listed.split('\0') if path]
     if all(path.endswith(TEXT_ONLY) for path in changed):
         return
     commits = f'{start[:12]}..{head[:12]}'
+    globs = risky_globs()
+    risky = [path for path in changed if any(fnmatch(path, glob) for glob in globs)]
     reason = (
-        f'{reviewer(commits, [path for path in changed if RISKY.search(path)])} '
+        f'{reviewer(commits, risky)} '
         f"Give the reviewer {brief_path()} to read first, the user's request and "
         f'the range {commits}. Fix each finding it confirms with a test, and give '
         'a reason for each one you dismiss. Save its report to a file and run '
         f'`{gate.ks_command("reviewed", "--commit", head[:12], "<file>")}`, so a '
         'later fix gets its own review. If no review can run, write "not reviewed" '
-        'and why. Commits that only touch text files need no review. '
+        'and why. Commits that only touch .md or .rst files need no review. '
         'KS_REVIEW=0 turns this off.'
     )
     print(json.dumps({'decision': 'block', 'reason': reason}))
