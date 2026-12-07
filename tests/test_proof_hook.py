@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 
 import pytest
+from test_proof_command import judge_env
 
 HOOK = Path(__file__).parent.parent / 'hooks/proof.py'
 KS = Path(sys.executable).parent / 'ks'
@@ -67,7 +68,12 @@ def save_proof(repo, tmp_path):
     shot = tmp_path / 'shot.png'
     shot.write_bytes(b'png')
     return subprocess.run(
-        [KS, 'proof', shot], cwd=repo, capture_output=True, text=True, check=True
+        [KS, 'proof', '--done-when', 'the export works', shot],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        check=True,
+        env=judge_env(tmp_path),
     )
 
 
@@ -121,14 +127,14 @@ def test_switch_turns_it_off(tmp_path):
     assert stop(repo, 'Done.', env={'KS_PROOF': '0'}) == ''
 
 
-def test_ks_proof_prints_where_it_saved(tmp_path):
+def test_a_file_dropped_in_the_proof_folder_is_not_proof(tmp_path):
     repo = branch_with_work(tmp_path)
     head = git(repo, 'rev-parse', 'HEAD')
+    folder = repo / '.git/kagestack-proof' / head
+    folder.mkdir(parents=True)
+    (folder / 'shot.png').write_bytes(b'png')
 
-    saved = Path(save_proof(repo, tmp_path).stdout.strip())
-
-    assert saved.parent.name == head
-    assert saved.read_bytes() == b'png'
+    assert sent_back(stop(repo, 'Done.'))
 
 
 @pytest.mark.parametrize(
@@ -168,19 +174,6 @@ def test_input_of_the_wrong_shape_finishes(tmp_path, event):
     )
 
     assert (result.returncode, result.stdout) == (0, '')
-
-
-def test_ks_proof_refuses_an_empty_file(tmp_path):
-    repo = branch_with_work(tmp_path)
-    empty = tmp_path / 'empty.txt'
-    empty.write_text('')
-
-    result = subprocess.run(
-        [KS, 'proof', empty], cwd=repo, capture_output=True, text=True
-    )
-
-    assert result.returncode == 2
-    assert 'empty' in result.stderr
 
 
 def run_hook(cwd, cache, event, *args):
