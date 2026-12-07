@@ -196,7 +196,15 @@ def run_hook(cwd, cache, event, *args):
 
 
 def prompt(cwd, cache, session='s1'):
-    return run_hook(cwd, cache, {'session_id': session}, 'baseline')
+    return subprocess.run(
+        ['python3', HOOK.parent / 'gate.py'],
+        input=json.dumps({'session_id': session}),
+        cwd=cwd,
+        capture_output=True,
+        text=True,
+        check=True,
+        env={**os.environ, 'XDG_CACHE_HOME': str(cache)},
+    ).stdout
 
 
 def stop_in_session(repo, cache, message, session='s1'):

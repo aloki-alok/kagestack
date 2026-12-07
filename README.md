@@ -44,7 +44,7 @@ each claude code session starts with a short map from kinds of task to playbooks
 
 ## review when a turn ends
 
-in an interactive claude code session, when a turn ends with new commits, a fresh agent reviews those commits once. claude fixes what it confirms before the turn ends. `claude -p` runs skip the review. `KS_REVIEW=0` turns it off, and `KS_REVIEW=1` turns it on where claude code can't tell whether the session is interactive.
+when a turn ends on commits made this session, it can't finish until a fresh agent has reviewed them and claude saved the report with `ks reviewed <file>`. claude fixes what the review confirms, and a fix gets its own review. it runs in unattended sessions too. if no review can run, the reply has to say "not reviewed". the same goes for proof: save a screenshot or command output with `ks proof <file>`, or the reply says "not verified". `KS_REVIEW=0` and `KS_PROOF=0` turn them off.
 
 ## decides instead of asking
 

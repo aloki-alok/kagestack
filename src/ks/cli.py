@@ -7,9 +7,9 @@ from ks.check import check, ci
 from ks.doctor import doctor
 from ks.githook import git_hook
 from ks.package import package
+from ks.proof import REVIEWED_SUMMARY, add_reviewed_arguments, proof, reviewed
 from ks.proof import SUMMARY as PROOF_SUMMARY
 from ks.proof import add_arguments as add_proof_arguments
-from ks.proof import proof
 from ks.prwatch import SUMMARY as PR_WATCH_SUMMARY
 from ks.prwatch import add_arguments as add_pr_watch_arguments
 from ks.prwatch import pr_watch
@@ -81,6 +81,7 @@ def add_commands(command):
     add_stuck_arguments(command('stuck', stuck, STUCK_SUMMARY))
     add_pr_watch_arguments(command('pr-watch', pr_watch, PR_WATCH_SUMMARY))
     add_proof_arguments(command('proof', proof, PROOF_SUMMARY))
+    add_reviewed_arguments(command('reviewed', reviewed, REVIEWED_SUMMARY))
     command('tools', tools, 'name faster, maintained replacements for old dev tools')
     add_screen_arguments(
         command(
