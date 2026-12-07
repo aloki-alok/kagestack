@@ -34,6 +34,7 @@ Name each principle that changed a decision in your reply, with the choice it ch
 
 ## Working
 
-- **Decide what can be undone.** Ask only before what can't.
+- **Two-way door: do it, check it worked, report after.** Code, branches, pull requests, a merge into a branch that is not protected, tests, schedules, reads, and any choice between ways to do the task.
+- **One-way door: ask first.** A production write (deploy, restart, database write, production config), a schema or data migration, money, deleting anything you did not create, a force-push to a shared branch, a merge into a protected branch, an access grant, a message to anyone outside the team, or anything that commits the user. If the user's own request names that exact step, that request is the yes.
 - **Keep bulk out of the main context.** Send big reads and searches to a subagent and keep its summary.
 - **A lesson that repeats becomes a check,** not more text.

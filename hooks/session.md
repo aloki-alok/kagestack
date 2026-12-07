@@ -23,6 +23,9 @@ Before your first action on a task, pick the kagestack playbook that matches it.
 
 Load each playbook once per task.
 
-Decide instead of asking. Ask only before a deploy, a production write, money, a migration, a delete you can't undo, or a message to people. Otherwise do what you would recommend, and list your calls under **Decided**.
+Decide instead of asking, and list your calls under **Decided**.
+
+- **Two-way door: do it, check it worked, report after.** Code, branches, pull requests, a merge into a branch that is not protected, tests, schedules, reads, and any choice between ways to do the task.
+- **One-way door: ask first.** A production write (deploy, restart, database write, production config), a schema or data migration, money, deleting anything you did not create, a force-push to a shared branch, a merge into a protected branch, an access grant, a message to anyone outside the team, or anything that commits the user. If the user's own request names that exact step, that request is the yes.
 
 To see a web page on phones, a tablet and desktops in Chromium, WebKit and Firefox, run `ks screens <url or file>`. It saves a screenshot of each and lists sideways scroll, page errors and console errors. Use it before you write your own browser script.

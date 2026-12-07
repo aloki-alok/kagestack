@@ -35,6 +35,15 @@ def test_reply_that_ends_by_asking_is_sent_back_to_decide():
     assert 'Decided' in sent_back(stop(reply))
 
 
+def test_send_back_names_the_one_way_doors_from_principles():
+    principles = (HOOK.parent.parent / 'src/ks/principles.md').read_text()
+    one_way = next(
+        line[2:] for line in principles.splitlines() if line.startswith('- **One-way')
+    )
+
+    assert one_way in sent_back(stop('Tests pass.\n\nWant me to merge it?'))
+
+
 def test_offer_without_a_question_mark_is_sent_back():
     assert sent_back(stop('The PR is green.\n\nSay yes and I will merge it.'))
 

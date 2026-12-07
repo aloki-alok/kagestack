@@ -2,6 +2,7 @@ import json
 import os
 import re
 import sys
+from pathlib import Path
 
 OFFER = re.compile(
     r'\b(want me to|should i|shall i|would you like|do you want|'
@@ -10,12 +11,23 @@ OFFER = re.compile(
     re.IGNORECASE,
 )
 
-DECIDE = (
-    'Your reply ends with a question. Keep it only for a deploy, a production '
-    "write, money, a migration, a delete you can't undo, a message to people, "
-    'or if the user asked you to check first. Otherwise do what you would '
-    'recommend, or drop the question, and list your calls under **Decided**.'
-)
+PRINCIPLES = Path(__file__).resolve().parent.parent / 'src/ks/principles.md'
+
+
+def decide_reason():
+    one_way = next(
+        (
+            line[2:]
+            for line in PRINCIPLES.read_text().splitlines()
+            if line.startswith('- **One-way door')
+        ),
+        '',
+    )
+    return (
+        'Your reply ends with a question. Keep it only for a one-way door, or if '
+        f'the user asked you to check first. {one_way} Otherwise do what you would '
+        'recommend, or drop the question, and list your calls under **Decided**.'
+    )
 
 
 def asks(message):
@@ -37,7 +49,7 @@ def main():
     if event.get('stop_hook_active'):
         return
     if asks(event.get('last_assistant_message') or ''):
-        print(json.dumps({'decision': 'block', 'reason': DECIDE}))
+        print(json.dumps({'decision': 'block', 'reason': decide_reason()}))
 
 
 main()

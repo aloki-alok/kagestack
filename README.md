@@ -48,7 +48,7 @@ in an interactive claude code session, when a turn ends with new commits, a fres
 
 ## decides instead of asking
 
-if a reply ends with a question you'd just say yes to, claude goes back, does it, and lists what it decided. it still asks before deploys, production writes, money, migrations, deletes and messages to people. `KS_DECIDE=0` turns it off.
+if a reply ends with a question you'd just say yes to, claude goes back, does it, and lists what it decided. it still asks before a one-way door, as [`principles.md`](src/ks/principles.md) defines it: production writes, migrations, money, deletes, force-pushes, protected merges, access grants and messages outside the team. `KS_DECIDE=0` turns it off.
 
 ## codex and opencode
 
