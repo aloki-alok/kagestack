@@ -100,3 +100,21 @@ def test_stop_hooks_run_the_review_and_decide_scripts():
     ]
     assert (ROOT / 'hooks/review.sh').is_file()
     assert (ROOT / 'hooks/decide.py').is_file()
+
+
+def door_lines():
+    principles = (ROOT / 'src/ks/principles.md').read_text().splitlines()
+    doors = [line[2:] for line in principles if line.startswith('- **One-way door')]
+    doors += [line[2:] for line in principles if line.startswith('- **Two-way door')]
+    return doors
+
+
+def test_principles_define_both_doors_once():
+    assert len(door_lines()) == 2
+
+
+def test_session_and_worker_rules_quote_the_doors_word_for_word():
+    for rules in ('hooks/session.md', 'hooks/worker.md'):
+        text = (ROOT / rules).read_text()
+        for door in door_lines():
+            assert door in text, f'{rules} drifted from principles.md'
