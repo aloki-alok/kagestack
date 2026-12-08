@@ -13,12 +13,20 @@ flowchart TD
   K --> L["Dec 7: what the commits touch picks the reviewer"]
   L --> M["Dec 7: proof is judged, not just present"]
   M --> N["Dec 9: playbooks are offered, not forced, and ks check sends back caps boosters"]
-  N --> O["Dec 9: asks before prod reach the user, reports lead with what users see"]:::check
+  N --> O["Dec 9: asks before prod reach the user, reports lead with what users see"]
+  O --> P["Dec 9: a message holding an API key stops before it is sent"]:::check
 ```
 
 # Changes, release by release
 
 kagestack changes almost every day, and I kept losing track of why. So each release here says what you or an agent saw before it, what changed, why, and the test behind it. The ideas that tied in a blind test are here too, marked as not shipped, because a failed idea is still worth remembering.
+
+## 0.45.0 · Dec 9 · A message holding an API key stops before it is sent
+
+- **Before:** A key pasted into chat went to the model, and the agent often echoed it back. In one week a user pasted a Slack webhook and an OpenRouter key, and both had to be rotated.
+- **After:** A message holding an OpenAI, Anthropic, OpenRouter, Slack, GitHub, AWS or Stripe live key is blocked before Claude sees it. The block message names the kind of key, leaves the prompt out, and says to rotate the key and send an environment variable name instead. `KS_SECRETS=0` turns it off.
+- **Why:** Claude Code still saves a blocked prompt in the local transcript, so the key has to be rotated anyway. Stopping it keeps it out of the model's context and out of anything the agent writes next.
+- **Proof:** Replayed over that week's 1,492 user messages, it flagged exactly the two real secrets and nothing else. `tests/test_secrets_hook.py` covers each key kind, long dashed words like `task-management-...` that must pass, and the hidden prompt. Documentation placeholders such as `AKIAIOSFODNN7EXAMPLE` are blocked too.
 
 ## 0.44.0 · Dec 9 · Asks before prod reach the user, reports lead with what users see
 
