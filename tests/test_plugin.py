@@ -122,6 +122,25 @@ def test_session_and_worker_rules_quote_the_doors_word_for_word():
             assert door in text, f'{rules} drifted from principles.md'
 
 
+def user_lines():
+    principles = (ROOT / 'src/ks/principles.md').read_text()
+    section = principles.split('## With the user\n', 1)[1].split('\n## ', 1)[0]
+    return [line[2:] for line in section.splitlines() if line.startswith('- **')]
+
+
+def test_session_rules_quote_the_with_the_user_principles_word_for_word():
+    lines = user_lines()
+    text = (ROOT / 'hooks/session.md').read_text()
+
+    assert len(lines) == 3
+    for line in lines:
+        assert line in text, 'hooks/session.md drifted from principles.md'
+
+
+def test_one_way_door_names_the_target_before_a_production_write():
+    assert any('name the exact target' in door for door in door_lines())
+
+
 def test_prompt_hook_records_the_proof_baseline():
     hooks = json.loads((ROOT / 'hooks/hooks.json').read_text())['hooks']
 
