@@ -36,6 +36,31 @@ def test_openrouter_key_is_stopped_before_it_is_sent():
     assert key not in reason
 
 
+def test_anthropic_key_is_stopped():
+    assert 'Anthropic' in stopped(submit('sk-' + 'ant-api03-' + FILLER[:48]))
+
+
+def test_openai_key_is_stopped():
+    assert 'OpenAI' in stopped(submit('sk-' + 'proj-' + FILLER + FILLER))
+
+
+def test_uppercase_openrouter_key_keeps_its_name():
+    key = 'sk-' + 'or-v1-' + '0123456789ABCDEF' * 4
+
+    assert 'OpenRouter' in stopped(submit(key))
+
+
+def test_slack_token_is_stopped():
+    assert 'Slack token' in stopped(submit('xox' + 'b-' + FILLER[:30]))
+
+
+def test_long_dashed_word_holding_sk_is_sent():
+    prompt = 'rename task-management-system-with-very-long-descriptive-name-here'
+
+    assert submit(prompt) == ''
+    assert submit('/Users/me/disk-usage-monitoring-dashboard-for-the-cluster') == ''
+
+
 def test_slack_webhook_is_stopped():
     url = 'https://hooks.slack.com/' + 'services/T086ABC12/B0CNZ34XY/' + FILLER[:24]
 
