@@ -44,6 +44,48 @@ def test_send_back_names_the_one_way_doors_from_principles():
     assert one_way in sent_back(stop('Tests pass.\n\nWant me to merge it?'))
 
 
+def test_ask_before_a_prod_deploy_reaches_the_user():
+    reply = (
+        'Merged into main.\n\n`main` is the same code prod runs right now, so '
+        'deploying ships only this change. Say go and I will merge it and deploy.'
+    )
+
+    assert stop(reply) == ''
+
+
+def test_ask_before_a_stripe_write_reaches_the_user():
+    reply = (
+        'The trial is canceled.\n\nThe $40 invoice is still open in Stripe. '
+        "Say yes and I'll void it."
+    )
+
+    assert stop(reply) == ''
+
+
+def test_ask_before_a_migration_reaches_the_user():
+    assert stop('Tests pass.\n\nRun the `-u` migration on prod now?') == ''
+
+
+def test_ask_before_a_refund_reaches_the_user():
+    assert stop('The overcharge is $12.\n\nShall I refund the customer?') == ''
+
+
+def test_ask_to_merge_into_staging_is_still_sent_back():
+    reply = 'The staging PR still needs merging.\n\nSay go and I will merge it.'
+
+    assert sent_back(stop(reply))
+
+
+def test_ask_to_deploy_to_staging_is_still_sent_back():
+    assert sent_back(stop('Tests pass.\n\nMerge to staging and deploy it there?'))
+
+
+def test_ask_about_a_local_branch_is_still_sent_back():
+    reply = 'Done.\n\nWant me to `git push -u origin x` and delete the local branch?'
+
+    assert sent_back(stop(reply))
+
+
 def test_offer_without_a_question_mark_is_sent_back():
     assert sent_back(stop('The PR is green.\n\nSay yes and I will merge it.'))
 

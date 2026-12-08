@@ -11,6 +11,12 @@ OFFER = re.compile(
     re.IGNORECASE,
 )
 
+ONE_WAY_DOOR = re.compile(
+    r'(?<![\w-])(prod|production|migrat\w*|odoo_update|refund\w*|stripe|'
+    r'invoice|force-push)(?![\w-])',
+    re.IGNORECASE,
+)
+
 PRINCIPLES = Path(__file__).resolve().parent.parent / 'src/ks/principles.md'
 
 
@@ -36,6 +42,8 @@ def decide_reason():
 def asks(message):
     paragraphs = [p.strip() for p in re.split(r'\n\s*\n', message) if p.strip()]
     if not paragraphs:
+        return False
+    if ONE_WAY_DOOR.search(paragraphs[-1]):
         return False
     unquoted = re.sub(r'"[^"]*"|“[^”]*”|`[^`]*`', '', paragraphs[-1])
     last = re.split(r'(?<=[.!?])\s+', unquoted.strip())[-1].rstrip('*_ )')
