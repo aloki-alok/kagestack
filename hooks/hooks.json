@@ -1,5 +1,5 @@
 {
-  "description": "point each session at the matching playbook, ask for a handoff after the third compaction, give plain worker subagents the worker rules, send back an edit that adds a comment, a skipped test, a function over 60 lines, a swallowed error, an any type or a block nested 4 deep, send a foreground wait loop to the background, send back a turn that ends on commits made this session until a fresh review is saved with ks reviewed and proof with ks proof, unless the reply says not reviewed or not verified, and send a reply that ends by asking back to decide",
+  "description": "stop a message that holds an API key, token or webhook before it is sent, point each session at the matching playbook, ask for a handoff after the third compaction, give plain worker subagents the worker rules, send back an edit that adds a comment, a skipped test, a function over 60 lines, a swallowed error, an any type or a block nested 4 deep, send a foreground wait loop to the background, send back a turn that ends on commits made this session until a fresh review is saved with ks reviewed and proof with ks proof, unless the reply says not reviewed or not verified, and send a reply that ends by asking back to decide",
   "hooks": {
     "SessionStart": [
       {
@@ -52,6 +52,10 @@
     "UserPromptSubmit": [
       {
         "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/secrets.py\""
+          },
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/gate.py\""

@@ -50,6 +50,10 @@ when a turn ends on commits made this session, it can't finish until a fresh age
 
 if a reply ends with a question you'd just say yes to, claude goes back, does it, and lists what it decided. it still asks before a one-way door, as [`principles.md`](src/ks/principles.md) defines it: production writes, migrations, money, deletes, force-pushes, protected merges, access grants and messages outside the team. `KS_DECIDE=0` turns it off.
 
+## keeps secrets out of the chat
+
+if a message you send holds an API key, a token or a webhook URL (OpenAI, Anthropic, OpenRouter, Slack, GitHub, AWS or a Stripe live key), it stops before claude sees it, and the block message leaves the prompt out. it can still be saved in local files such as the transcript, so rotate the key. the message tells you to put the value in your environment and send the variable name instead. `KS_SECRETS=0` turns it off.
+
 ## codex and opencode
 
 ```
