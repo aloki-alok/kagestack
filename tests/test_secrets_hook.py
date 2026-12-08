@@ -54,6 +54,12 @@ def test_stripe_live_key_is_stopped():
     assert 'Stripe' in stopped(submit('sk_' + 'live_' + FILLER[:30]))
 
 
+def test_blocked_message_does_not_echo_the_prompt():
+    served = json.loads(submit('AKIA' + 'Z7QW2XK4M9P3R8T1'))
+
+    assert served['hookSpecificOutput']['suppressOriginalPrompt'] is True
+
+
 def test_reason_says_how_to_share_it_safely():
     reason = stopped(submit('AKIA' + 'Z7QW2XK4M9P3R8T1'))
 
