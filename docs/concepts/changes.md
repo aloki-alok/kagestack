@@ -11,12 +11,20 @@ flowchart TD
   I --> J["Nov 30: ks check sends back a broad except that hides the error"]
   J --> K["Dec 7: proof and review are gates, not reminders"]
   K --> L["Dec 7: what the commits touch picks the reviewer"]
-  L --> M["Dec 7: proof is judged, not just present"]:::check
+  L --> M["Dec 7: proof is judged, not just present"]
+  M --> N["Dec 9: playbooks are offered, not forced, and ks check sends back caps boosters"]:::check
 ```
 
 # Changes, release by release
 
 kagestack changes almost every day, and I kept losing track of why. So each release here says what you or an agent saw before it, what changed, why, and the test behind it. The ideas that tied in a blind test are here too, marked as not shipped, because a failed idea is still worth remembering.
+
+## 0.43.0 · Dec 9 · Playbooks are offered, not forced
+
+- **Before:** The session text told the agent to pick a playbook before its first action on every task. A new MUST or NEVER in a CLAUDE.md, AGENTS.md or SKILL.md went in unchecked. `ks check` blocked every new Odoo JS file, because it read the `/** @odoo-module **/` line as a comment.
+- **After:** The session text lists the playbooks and says why a matching one helps, and small edits and quick lookups go without one. `ks check` sends back a new all-caps MUST, NEVER, ALWAYS, CRITICAL or IMPORTANT in an instruction file and asks for the condition and the reason. The Odoo module marker passes. The eval playbook has a step to test a cut against `HEAD`.
+- **Why:** Newer models overdo a rule that shouts, and a reason steers them better. A rule the model already follows costs tokens on every run and buys nothing, so a cut ships on a tie.
+- **Proof:** `evals/run.py bug-fix --against HEAD~1`, 5 runs each: every fact 5 of 5 before and after, the playbook loaded 5 of 5 both times, median cost $0.25 both. `tests/test_check.py` covers the booster lint and the Odoo marker. Still open: the new session text reaches a session only after the plugin updates.
 
 ## 0.42.0 · Dec 7 · Proof is judged, not just present
 
