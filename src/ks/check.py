@@ -176,7 +176,13 @@ FINDINGS = {
         'name the type. parse outside data from unknown into a type where it enters.'
     ),
     'nesting': 'return early, or move the inner block into a function with a name.',
+    'booster': (
+        'say when the rule applies and why, in plain case. the model follows a'
+        ' reason better than a shout.'
+    ),
 }
+INSTRUCTION_FILES = ('CLAUDE.md', 'CLAUDE.local.md', 'AGENTS.md', 'SKILL.md')
+BOOSTER = re.compile(r'\b(MUST|NEVER|ALWAYS|CRITICAL|IMPORTANT)\b')
 NESTED_RULES = ('function', 'nesting')
 EVERY_LINE = range(1, sys.maxsize)
 DEFAULT_BASES = ('origin/HEAD', 'origin/main', 'origin/master', 'main', 'master')
@@ -318,6 +324,16 @@ def find_hits(paths, rules=RULES, cwd=None):
             yield Hit(match['file'], first, last, text, match['ruleId'], source)
 
 
+def booster_hits(paths):
+    for path in paths:
+        if Path(path).name not in INSTRUCTION_FILES or not Path(path).is_file():
+            continue
+        lines = Path(path).read_text(errors='replace').splitlines()
+        for number, line in enumerate(lines, start=1):
+            if BOOSTER.search(line):
+                yield Hit(path, number, number, line.strip(), 'booster', line)
+
+
 def is_directive(hit):
     in_header = hit.first_line <= FILE_HEADER_LINES
     if SUPPRESSES_EVERY_RULE.search(hit.text):
@@ -446,6 +462,8 @@ def summary(rule, hits):
         return f'{len(hits)} any types'
     if rule == 'nesting':
         return f'{len(hits)} blocks nested {NESTING_LIMIT + 1} deep'
+    if rule == 'booster':
+        return f'{len(hits)} boosters in instruction files'
     return f'{len(hits)} functions over {FUNCTION_LIMIT} lines'
 
 
@@ -459,7 +477,8 @@ def report(hits):
             print(advice)
     if not hits:
         print(
-            'no new comments, skipped tests, long functions, swallowed errors, any types or deep nesting'
+            'no new comments, skipped tests, long functions, swallowed errors,'
+            ' any types, deep nesting or boosters'
         )
     return 1 if hits else 0
 
@@ -484,7 +503,8 @@ def check(args):
         diff = diff._replace(
             added={path: n for path, n in diff.added.items() if path in only}
         )
-    found = list(find_hits(sorted(p for p in diff.added if not is_minified(p))))
+    paths = sorted(p for p in diff.added if not is_minified(p))
+    found = [*find_hits(paths), *booster_hits(paths)]
     os.chdir(top)
     staged.cleanup()
     before, after = {}, functions_by_first_line(found)
