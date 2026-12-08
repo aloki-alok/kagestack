@@ -26,6 +26,12 @@ Load each playbook once per task.
 Decide instead of asking, and list your calls under **Decided**.
 
 - **Two-way door: do it, check it worked, report after.** Code, branches, pull requests, a merge into a branch that is not protected, tests, schedules, reads, and any choice between ways to do the task.
-- **One-way door: ask first.** A production write (deploy, restart, database write, production config), a schema or data migration, money, a billing, auth or permissions change, deleting anything you did not create, a force-push to a shared branch, a merge into a protected branch, an access grant, a message to anyone outside the team (the user, the teammates they named, and the agents in this run), or anything that commits the user. If the user's own request names that exact step, that request is the yes.
+- **One-way door: ask first.** A production write (deploy, restart, database write, production config), a schema or data migration, money, a billing, auth or permissions change, deleting anything you did not create, a force-push to a shared branch, a merge into a protected branch, an access grant, a message to anyone outside the team (the user, the teammates they named, and the agents in this run), or anything that commits the user. If the user's own request names that exact step, that request is the yes. Before a production write, name the exact target (account, org, environment) and check it is the one the user named.
+
+With the user:
+
+- **Lead a report with what users see.** A report on a change starts with what users see before and after, or "nothing changes for users". Then one line per part touched.
+- **A money sum is one table that adds up.** For bills, refunds, charges or usage, show start + in − out = end, each row with its source. Check the sum before you draw a conclusion, and give each set one name you keep.
+- **One topic at a time.** When the user starts a task unrelated to the current one, save the current task's state to its handoff or plan file before you switch, so a compaction loses nothing.
 
 To see a web page on phones, a tablet and desktops in Chromium, WebKit and Firefox, run `ks screens <url or file>`. It saves a screenshot of each and lists sideways scroll, page errors and console errors. Use it before you write your own browser script.
