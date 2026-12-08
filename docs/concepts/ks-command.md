@@ -15,7 +15,7 @@ Install it with `uv tool install git+https://github.com/aloki-alok/kagestack`.
 
 ## Checks
 
-- `ks check` fails a branch that adds a comment in code, YAML, CSS or shell, a lint suppression that names no rule, a skipped test, a function grown past 60 lines, a swallowed error, a TypeScript `any`, or a block nested 4 deep. A swallowed error is an empty handler, or an `except Exception` that returns a fallback without raising, logging or using the error. `ks check --all` counts what is already there.
+- `ks check` fails a branch that adds a comment in code, YAML, CSS or shell, a lint suppression that names no rule, a skipped test, a function grown past 60 lines, a swallowed error, a TypeScript `any`, a block nested 4 deep, or an all-caps booster (`MUST`, `NEVER`, `CRITICAL`) in an instruction file. A swallowed error is an empty handler, or an `except Exception` that returns a fallback without raising, logging or using the error. `ks check --all` counts what is already there.
 - `ks git-hook` runs `ks check` on each commit you make, in every repo on the machine that has no git hooks setup of its own. It skips merges, cherry-picks and reverts, and lets a commit through with a note when `ks` is not installed.
 
 ## Setting up a repo

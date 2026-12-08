@@ -398,7 +398,7 @@ def test_comment_like_strings_pass(repo):
     assert result.returncode == 0, result.stdout
     assert result.stdout == (
         'no new comments, skipped tests, long functions, swallowed errors,'
-        ' any types or deep nesting\n'
+        ' any types, deep nesting or boosters\n'
     )
 
 
@@ -1047,3 +1047,40 @@ def test_every_form_of_an_empty_catch_handler_fails(feature_branch):
     assert '5 swallowed errors' in result.stdout
     assert 'report' not in result.stdout
     assert 'then' not in result.stdout
+
+
+def test_new_booster_in_an_instruction_file_fails(feature_branch):
+    commit(
+        feature_branch,
+        {
+            'CLAUDE.md': 'Run the tests.\nYou MUST run the tests.\n',
+            'skills/ship/SKILL.md': 'CRITICAL: check the diff.\n',
+            'AGENTS.md': 'NEVER push to main.\n',
+        },
+    )
+
+    result = ks_check(feature_branch)
+
+    assert result.returncode == 1
+    assert 'CLAUDE.md:2: You MUST run the tests.' in result.stdout
+    assert 'skills/ship/SKILL.md:1: CRITICAL: check the diff.' in result.stdout
+    assert 'AGENTS.md:1: NEVER push to main.' in result.stdout
+    assert '3 boosters in instruction files' in result.stdout
+    assert 'CLAUDE.md:1' not in result.stdout
+
+
+def test_old_booster_and_lowercase_rules_pass(repo):
+    commit(repo, {'CLAUDE.md': 'You MUST run the tests.\n'})
+    git(repo, 'checkout', '-b', 'feature')
+    commit(
+        repo,
+        {
+            'CLAUDE.md': 'You MUST run the tests.\nNever push to main.\n',
+            'README.md': 'You MUST install uv.\n',
+            'notes/SKILL.txt': 'NEVER do this.\n',
+        },
+    )
+
+    result = ks_check(repo)
+
+    assert result.returncode == 0, result.stdout

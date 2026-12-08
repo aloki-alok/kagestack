@@ -1,6 +1,6 @@
 # kagestack playbooks
 
-Before your first action on a task, pick the kagestack playbook that matches it. Load that playbook with the Skill tool, then follow its steps in order. A one-line edit, or a lookup you answer from one file, needs none.
+These kagestack playbooks are available. When a task matches one, load it with the Skill tool and follow its steps, because each step ends on a check that catches what a fast pass misses. Small edits and quick lookups go faster without one.
 
 - Something broken, failing or wrong: `kagestack:bug-fix`.
 - A new feature or changed behavior: `kagestack:feature`.
