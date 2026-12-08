@@ -145,4 +145,8 @@ def test_prompt_hook_records_the_proof_baseline():
     hooks = json.loads((ROOT / 'hooks/hooks.json').read_text())['hooks']
 
     commands = [hook['command'] for hook in hooks['UserPromptSubmit'][0]['hooks']]
-    assert commands == ['python3 "${CLAUDE_PLUGIN_ROOT}/hooks/gate.py"']
+    assert commands == [
+        'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/secrets.py"',
+        'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/gate.py"',
+    ]
+    assert (ROOT / 'hooks/secrets.py').is_file()
