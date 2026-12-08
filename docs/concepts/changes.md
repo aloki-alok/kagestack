@@ -12,12 +12,20 @@ flowchart TD
   J --> K["Dec 7: proof and review are gates, not reminders"]
   K --> L["Dec 7: what the commits touch picks the reviewer"]
   L --> M["Dec 7: proof is judged, not just present"]
-  M --> N["Dec 9: playbooks are offered, not forced, and ks check sends back caps boosters"]:::check
+  M --> N["Dec 9: playbooks are offered, not forced, and ks check sends back caps boosters"]
+  N --> O["Dec 9: asks before prod reach the user, reports lead with what users see"]:::check
 ```
 
 # Changes, release by release
 
 kagestack changes almost every day, and I kept losing track of why. So each release here says what you or an agent saw before it, what changed, why, and the test behind it. The ideas that tied in a blind test are here too, marked as not shipped, because a failed idea is still worth remembering.
+
+## 0.44.0 · Dec 9 · Asks before prod reach the user, reports lead with what users see
+
+- **Before:** The decide hook sent back every reply that ended in a question, so an agent asking before a prod deploy, a Stripe write or a migration lost a full turn and then asked again unchanged. In one week it sent back 190 replies. Reports on a change often skipped what users would see, money checks came in pieces that did not add up, and a prod write could land on an account nobody named.
+- **After:** A last paragraph that names prod, a migration, a refund, Stripe, an invoice or a force-push finishes. The session text has three new rules: lead a report with what users see before and after, show a money sum as one table that adds up, and save the current task's state before switching to an unrelated one. The one-way door also says to name the exact target of a production write and check it.
+- **Why:** In a week of sessions (Dec 2-8, 1,247 user messages) the user asked "what do you mean" or said they were confused 38 times, asked "before vs after" 16 times and asked for a fresh start 18 times.
+- **Proof:** Replaying the 190 sent-back replies, 56 now finish and 134 real "should I?" asks are still sent back. `tests/test_decide_hook.py` pins a staging deploy and `git push -u` as still sent back. `tests/test_plugin.py` pins the session text to the principles word for word. Not run through `evals/run.py`: the new rules add about 120 words to every session, and whether they change behavior is not measured yet.
 
 ## 0.43.0 · Dec 9 · Playbooks are offered, not forced
 
