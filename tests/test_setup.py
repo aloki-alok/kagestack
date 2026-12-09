@@ -243,3 +243,12 @@ def test_ci_with_test_none_runs_ks_check(tmp_path):
 
     assert result.returncode == 1
     assert 'app.py:1' in result.stdout
+
+
+def test_files_written_by_setup_pass_ks_check(tmp_path):
+    repo = git_repo(tmp_path)
+    setup(repo, '--yes')
+
+    result = ks(repo, 'check', '--all')
+
+    assert result.returncode == 0, result.stdout

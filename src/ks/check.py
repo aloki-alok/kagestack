@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 from typing import NamedTuple
 
-from ks.setup import read_commands
+from ks.setup import MARK, read_commands
 
 JS_LANGUAGES = ('javascript', 'typescript', 'tsx')
 OTHER_COMMENT_LANGUAGES = ('yaml', 'css', 'bash', 'go')
@@ -146,6 +146,7 @@ TOOL_DIRECTIVE = re.compile(
     r'|yaml-language-server:|yamllint\s+(disable|enable)|stylelint-(disable|enable)'
     r'|shellcheck\s+(disable|source|shell)='
     r'|go:[a-z]+\b|\+build\b|nolint:\w|Code generated .* DO NOT EDIT\.'
+    f'|{re.escape(MARK.removeprefix("# "))}'
     r')',
     re.IGNORECASE,
 )
