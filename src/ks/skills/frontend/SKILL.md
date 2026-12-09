@@ -15,7 +15,7 @@ Pick the feedback from what the person waits for.
 | Wait | Show |
 |---|---|
 | A page or section loads | A skeleton the size of the content. Under about 300 ms, show nothing, because a loader that short only flickers. |
-| An action whose result decides what happens next (submit, search, login, upload) | A spinner on the control that started it, and that control disabled. Never a page-wide spinner for a local action. |
+| An action whose result decides what happens next (submit, search, login, upload) | A spinner on the control that started it, with `aria-busy` and a second press ignored. The result is announced in a live region. Never a page-wide spinner for a local action. |
 | A cheap action a person can undo (like, follow, toggle, reorder) | Update at once, send the request after, and on failure roll back with a visible error. Keep what they typed. |
 
 Never update at once for a payment, a delete, a send that cannot be undone, or a result the person must read to go on.
@@ -39,7 +39,7 @@ Every data view also has an empty state (what goes here, plus the one action tha
 
 ## Break it with real data
 
-Before ship, fill the page with the worst case and fix what breaks: a 60-character name, a 1,000-row list, zero rows, a missing field, a number with 9 digits, a right-to-left name, and a slow network. Long text truncates with `min-width: 0` on the flex child and a `title` with the full value. A missing field leaves its slot empty, never a stray "-".
+Before ship, fill the page with the worst case and fix what breaks: a 60-character name, a 1,000-row list, zero rows, a missing field, a number with 9 digits, a right-to-left name, and a slow network. Long text truncates with `min-width: 0` on the flex child, and the full value shows on hover, focus and tap. A missing field never prints `undefined`, `null` or `NaN`.
 
 ## Plumbing
 
@@ -47,19 +47,21 @@ Before ship, fill the page with the worst case and fix what breaks: a 60-charact
 - An inner corner is `calc(var(--radius-outer) - var(--pad))`, so both curves stay parallel.
 - z-index comes from a named scale (nav, modal, toast), never `9999`.
 - A custom class is never named after a Tailwind utility (`.ring`, `.container`, `.hidden`).
-- Entrances use `@starting-style`, or keyframes with only a `from` state and `animation-fill-mode: backwards`.
+- Entrances use `@starting-style`, or keyframes with only a `from` state and `animation-fill-mode: backwards`. Under `prefers-reduced-motion: reduce`, slides become a short fade.
 - The theme sits on one root attribute (`:root[data-theme=dark]`) and every color reads a token under it.
 - A sliding indicator takes its first position with no transition: set `data-instant`, place it, read `offsetWidth`, remove the attribute.
 - A sticky header changes look from an IntersectionObserver on a 1px marker, never a scroll listener.
-- `<details>` opens to its natural height with `interpolate-size: allow-keywords` and a `block-size` transition on `::details-content`.
+- `<details>` opens to its natural height with `interpolate-size: allow-keywords` and a `block-size` transition on `::details-content`. Browsers without them snap open, which is fine.
 - A closing sheet hides with `transition: opacity .22s, visibility 0s linear .22s`, and a closed panel gets `inert`.
 - A component that renders from the resolved theme shows a stable placeholder until it mounts, so the server and client render match.
 - In React Server Components, `"use client"` goes on the deepest leaf that needs it.
-- A clickable card uses a stretched link (`absolute inset-0` on the link, `relative z-[2]` on the buttons inside), never an `<a>` around the whole card.
+- A clickable card uses a stretched link: the card is `position: relative`, the link covers it with `position: absolute; inset: 0`, and the buttons inside sit above the link with their own `position: relative` and a higher `z-index`. Never an `<a>` around the whole card.
 - Search-as-you-type debounces near 250 ms, closes on a `pointerdown` outside, moves with arrow keys, commits on Enter, closes on Escape, and reopens on focus when results exist.
 - Before you add a component, search the repo for one that does the same job.
 
-## Before ship
+## Before you ship a page
+
+Run these when a whole page is new or redesigned. A one-component edit skips them.
 
 - Landmarks (`nav`, `main`, `section`) and a skip link. Every image has a real `alt`, or `alt=""` when it is decoration.
 - Public pages have `<title>`, a meta description, `og:image`, a favicon and a custom 404. No `href="#"`.
