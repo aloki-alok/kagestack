@@ -15,11 +15,19 @@ flowchart TD
   M --> N["Dec 9: playbooks are offered, not forced, and ks check sends back caps boosters"]
   N --> O["Dec 9: asks before prod reach the user, reports lead with what users see"]
   O --> P["Dec 9: a message holding an API key stops before it is sent"]:::check
+  P --> Q["Dec 9: frontend rules load when an agent edits UI files"]
 ```
 
 # Changes, release by release
 
 kagestack changes almost every day, and I kept losing track of why. So each release here says what you or an agent saw before it, what changed, why, and the test behind it. The ideas that tied in a blind test are here too, marked as not shipped, because a failed idea is still worth remembering.
+
+## 0.46.0 · Dec 9 · Frontend rules load when an agent edits UI files
+
+- **Before:** The rules that keep a page working (feedback on every action, phones, no layout jumps, worst-case data, the checks before ship) lived in one user's private rules file. Nobody else's agent saw them, and half the file repeated a design skill.
+- **After:** A `frontend` rule table loads beside the job's playbook when an agent edits `.tsx`, `.jsx`, `.vue`, `.svelte`, `.css`, `.scss` or `.html` files. It covers how the page works, not how it looks, so it sits next to any design system or design skill. It ends on `ks screens` in light and dark.
+- **Why:** These rules are not about one brand's look, so every user's agent should get them. The look stays with each repo's design system.
+- **Proof:** `tests/test_plugin.py` and `tests/test_package.py` pass with the new skill routed from the session context. Not yet measured in a blind eval.
 
 ## 0.45.0 · Dec 9 · A message holding an API key stops before it is sent
 

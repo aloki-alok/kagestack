@@ -13,7 +13,7 @@ These kagestack playbooks are available. When a task matches one, load it with t
 - Opening a pull request, rewriting its description, or getting one green and merged: `kagestack:pr`.
 - Stress testing a risky diff (money, auth, permissions, call dispatch, data writes, a migration), or settling two reviews that disagree: `kagestack:interrogate`.
 - Picking or keeping a dev tool or library: `kagestack:scout`.
-- Writing or editing TypeScript: `kagestack:typescript`. Python: `kagestack:python`. Load them beside the job's playbook.
+- Writing or editing TypeScript: `kagestack:typescript`. Python: `kagestack:python`. Web UI (pages, components, styles): `kagestack:frontend`. Load them beside the job's playbook.
 - Making a page, doc or diagram for someone to read or decide from: `kagestack:explain`.
 - Testing whether a skill, prompt or rule change helps: `kagestack:eval`.
 - Asked what something is called, for the expert words for it, or to reframe a description: `kagestack:reframe`.
