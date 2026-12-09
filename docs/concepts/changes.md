@@ -14,13 +14,21 @@ flowchart TD
   L --> M["Dec 7: proof is judged, not just present"]
   M --> N["Dec 9: playbooks are offered, not forced, and ks check sends back caps boosters"]
   N --> O["Dec 9: asks before prod reach the user, reports lead with what users see"]
-  O --> P["Dec 9: a message holding an API key stops before it is sent"]:::check
+  O --> P["Dec 9: a message holding an API key stops before it is sent"]
   P --> Q["Dec 9: frontend rules load when an agent edits UI files"]
+  Q --> R["Dec 9: ks check reads Go comments"]:::check
 ```
 
 # Changes, release by release
 
 kagestack changes almost every day, and I kept losing track of why. So each release here says what you or an agent saw before it, what changed, why, and the test behind it. The ideas that tied in a blind test are here too, marked as not shipped, because a failed idea is still worth remembering.
+
+## 0.47.0 · Dec 9 · ks check reads Go comments
+
+- **Before:** `ks check` never looked at `.go` files. mctop carried 433 Go comment lines, and `ks check --all` reported none of them.
+- **After:** Go comments fail like any other. Go's own tool lines pass: `//go:build`, `//go:generate`, `//go:embed`, `// +build`, the `Code generated ... DO NOT EDIT.` marker, and a `nolint` that names its rule. A bare `//nolint` fails, like a bare `noqa`.
+- **Why:** Go repos got a clean `ks check` while every comment stayed unseen.
+- **Proof:** `tests/test_check.py` has 3 Go tests that were red before the change. Dropping the Go directive pattern turns `test_go_tool_directives_pass` red. On mctop, `ks check --all` went from 0 Go comments to every one, and the comment review cleared them.
 
 ## 0.46.0 · Dec 9 · Frontend rules load when an agent edits UI files
 
