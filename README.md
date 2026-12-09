@@ -64,7 +64,7 @@ writes the playbooks to `.agents/skills`, where codex and opencode find them. `k
 
 ## ks check
 
-fails on comments in python, js, jsx, ts, tsx, yaml, css and shell scripts, docstrings included. tool directives that name their rule pass, like `noqa: F401`, `type: ignore[assignment]`, `eslint-disable-next-line no-undef`, `oxlint-disable-next-line no-console`, `@ts-expect-error`, `shellcheck disable=SC2086` and `stylelint-disable-next-line color-no-hex`. a bare `noqa`, `type: ignore`, `pyright: ignore`, `eslint-disable`, `oxlint-disable`, `@ts-ignore` or `@ts-nocheck` fails, because it silences the checks that catch real bugs too.
+fails on comments in python, js, jsx, ts, tsx, go, yaml, css and shell scripts, docstrings included. tool directives that name their rule pass, like `noqa: F401`, `type: ignore[assignment]`, `eslint-disable-next-line no-undef`, `oxlint-disable-next-line no-console`, `@ts-expect-error`, `shellcheck disable=SC2086`, `stylelint-disable-next-line color-no-hex`, `nolint:errcheck`, and go's own `//go:build`, `//go:generate`, `//go:embed` and `Code generated ... DO NOT EDIT.` lines. a bare `noqa`, `type: ignore`, `pyright: ignore`, `eslint-disable`, `oxlint-disable`, `@ts-ignore`, `@ts-nocheck` or `nolint` fails, because it silences the checks that catch real bugs too.
 
 it also fails on six kinds of new mess:
 
