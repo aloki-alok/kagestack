@@ -16,12 +16,20 @@ flowchart TD
   N --> O["Dec 9: asks before prod reach the user, reports lead with what users see"]
   O --> P["Dec 9: a message holding an API key stops before it is sent"]
   P --> Q["Dec 9: frontend rules load when an agent edits UI files"]
-  Q --> R["Dec 9: ks check reads Go comments"]:::check
+  Q --> R["Dec 9: ks check reads Go comments"]
+  R --> S["Dec 9: files ks setup writes pass ks check"]:::check
 ```
 
 # Changes, release by release
 
 kagestack changes almost every day, and I kept losing track of why. So each release here says what you or an agent saw before it, what changed, why, and the test behind it. The ideas that tied in a blind test are here too, marked as not shipped, because a failed idea is still worth remembering.
+
+## 0.47.1 · Dec 9 · Files ks setup writes pass ks check
+
+- **Before:** `ks setup` marked `ks.yml` with a `# written by ks setup` line, and `ks check` rejected that line. A repo failed its first `ks ci` right after setup.
+- **After:** The mark counts as a tool directive, built from the same constant that setup and doctor use to find their workflow.
+- **Why:** Found while setting up mctop: setup, then `ks ci`, failed on the file setup had just written.
+- **Proof:** `test_files_written_by_setup_pass_ks_check` runs setup, then `ks check --all`. It was red on exactly that line before the change.
 
 ## 0.47.0 · Dec 9 · ks check reads Go comments
 
