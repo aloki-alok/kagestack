@@ -20,8 +20,8 @@ def judged_pass(head):
 
 
 def passed(verdict):
-    first = verdict.splitlines()[0] if verdict else ''
-    return first.strip(' *_`').upper() == 'PASS'
+    lines = (line.strip(' *_`').upper() for line in verdict.splitlines())
+    return next((line for line in lines if line in ('PASS', 'FAIL')), '') == 'PASS'
 
 
 def verdict_of(path):
