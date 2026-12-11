@@ -267,3 +267,13 @@ def test_a_record_without_a_pass_verdict_is_not_proof(tmp_path):
     (folder / 'run-3.json').write_text('{"verdict": "PASSED"}')
 
     assert sent_back(stop(repo, 'Done.'))
+
+
+def test_a_pass_verdict_after_a_greeting_line_is_proof(tmp_path):
+    repo = branch_with_work(tmp_path)
+    head = git(repo, 'rev-parse', 'HEAD')
+    folder = repo / '.git/kagestack-proof' / head
+    folder.mkdir(parents=True)
+    (folder / 'run-1.json').write_text('{"verdict": "Ryu,\\nPASS\\nIt works."}')
+
+    assert stop(repo, 'Done.') == ''
