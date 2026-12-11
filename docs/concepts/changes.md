@@ -17,12 +17,20 @@ flowchart TD
   O --> P["Dec 9: a message holding an API key stops before it is sent"]
   P --> Q["Dec 9: frontend rules load when an agent edits UI files"]
   Q --> R["Dec 9: ks check reads Go comments"]
-  R --> S["Dec 9: files ks setup writes pass ks check"]:::check
+  R --> S["Dec 9: files ks setup writes pass ks check"]
+  S --> T["Dec 11: ks proof finds the verdict past a greeting"]:::check
 ```
 
 # Changes, release by release
 
 kagestack changes almost every day, and I kept losing track of why. So each release here says what you or an agent saw before it, what changed, why, and the test behind it. The ideas that tied in a blind test are here too, marked as not shipped, because a failed idea is still worth remembering.
+
+## 0.47.2 · Dec 11 · ks proof finds the verdict past a greeting
+
+- **Before:** `ks proof` read only the judge's first line, and only a bare `PASS` counted. A CLAUDE.md that asks for a greeting put a name on line one, and a judge that wrote `PASS: <reason>` on one line was also thrown away. Real passes never saved, so the stop hook sent every turn back.
+- **After:** The first line that starts with PASS or FAIL decides, alone or followed by `:` or `.` and a reason. `PASSED` and `PASS? no, FAIL` still do not count. `ks proof` and the stop hook share the rule.
+- **Why:** Found on mctop, where proofs of working changes kept failing with a PASS verdict on screen.
+- **Proof:** `test_a_greeting_line_before_the_verdict_does_not_hide_it`, `test_a_verdict_with_its_reason_on_the_same_line_counts` and `test_a_pass_verdict_after_a_greeting_line_is_proof` were red before the change. `test_the_first_verdict_line_decides` keeps a FAIL ahead of a later PASS.
 
 ## 0.47.1 · Dec 9 · Files ks setup writes pass ks check
 
