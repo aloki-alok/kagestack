@@ -8,6 +8,8 @@ import gate
 ESCAPE = re.compile(r'\bnot verified\b', re.I)
 JUDGED = ('run-', 'judged-')
 
+VERDICT = re.compile(r'(PASS|FAIL)(?:[:.]\s.*|[:.]?)$')
+
 
 def judged_pass(head):
     folder = gate.git(
@@ -20,8 +22,8 @@ def judged_pass(head):
 
 
 def passed(verdict):
-    lines = (line.strip(' *_`').upper() for line in verdict.splitlines())
-    return next((line for line in lines if line in ('PASS', 'FAIL')), '') == 'PASS'
+    lines = (VERDICT.match(line.strip(' *_`').upper()) for line in verdict.splitlines())
+    return next((m.group(1) for m in lines if m), '') == 'PASS'
 
 
 def verdict_of(path):

@@ -274,6 +274,6 @@ def test_a_pass_verdict_after_a_greeting_line_is_proof(tmp_path):
     head = git(repo, 'rev-parse', 'HEAD')
     folder = repo / '.git/kagestack-proof' / head
     folder.mkdir(parents=True)
-    (folder / 'run-1.json').write_text('{"verdict": "Ryu,\\nPASS\\nIt works."}')
+    (folder / 'run-1.json').write_text('{"verdict": "Ryu,\\nPASS: it works."}')
 
     assert stop(repo, 'Done.') == ''

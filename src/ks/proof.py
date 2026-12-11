@@ -1,4 +1,5 @@
 import json
+import re
 import secrets
 import shutil
 import subprocess
@@ -13,6 +14,8 @@ SUMMARY = (
 REVIEWED_SUMMARY = "save a fresh reviewer's report for the current commit"
 HEAD_FOR_JUDGE, TAIL_FOR_JUDGE = 2000, 6000
 RUN_TIMEOUT, JUDGE_TIMEOUT = 1800, 600
+
+VERDICT = re.compile(r'(PASS|FAIL)(?:[:.]\s.*|[:.]?)$')
 
 
 def git(*args):
@@ -132,8 +135,8 @@ def clip(output):
 
 
 def passed(verdict):
-    lines = (line.strip(' *_`').upper() for line in verdict.splitlines())
-    return next((line for line in lines if line in ('PASS', 'FAIL')), '') == 'PASS'
+    lines = (VERDICT.match(line.strip(' *_`').upper()) for line in verdict.splitlines())
+    return next((m.group(1) for m in lines if m), '') == 'PASS'
 
 
 def proof(args):
