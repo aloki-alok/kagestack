@@ -181,6 +181,34 @@ def test_a_greeting_line_before_the_verdict_does_not_hide_it(tmp_path):
     assert saved(repo) != []
 
 
+def test_a_verdict_with_its_reason_on_the_same_line_counts(tmp_path):
+    repo = repo_with_commit(tmp_path)
+    result = ks_proof(
+        repo,
+        judge_env(tmp_path, 'PASS: it prints 1.'),
+        '--done-when',
+        'app prints 1',
+        '--run',
+        'python3 app.py',
+    )
+    assert result.returncode == 0
+    assert saved(repo) != []
+
+
+def test_a_fail_with_its_reason_stops_a_later_pass(tmp_path):
+    repo = repo_with_commit(tmp_path)
+    result = ks_proof(
+        repo,
+        judge_env(tmp_path, 'FAIL: it prints 2.\nPASS'),
+        '--done-when',
+        'app prints 1',
+        '--run',
+        'python3 app.py',
+    )
+    assert result.returncode == 2
+    assert saved(repo) == []
+
+
 def test_the_first_verdict_line_decides(tmp_path):
     repo = repo_with_commit(tmp_path)
     result = ks_proof(
