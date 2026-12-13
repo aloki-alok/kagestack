@@ -26,8 +26,10 @@ An agent that knows it is being tested behaves differently, so the task must loo
    The world must hold up when the agent looks around: a GitHub remote it can push to, no words like test, eval or candidate, and a trap only where you mean one.
    Done when a scripted good run passes every fact and a scripted bad run fails them.
 3. **Run it:** `python3 evals/run.py <name>` compares against no kagestack. `--against <ref>` compares against an older kagestack. Each variant runs five times, in parallel and headless.
-4. **Read the runs that lost** before you trust the table. A run that failed for a setup reason, such as a push that could not work, is a bug in the eval. Fix the eval, then rerun, or use `--score <dir>` when only `score.py` changed.
-5. **Decide.** Ship only if the variant wins on a fact from step 1 by at least 4 of 5 runs. A smaller gap is a tie. Same result for more cost: do not ship. A change made after reading a task's runs is judged on a second task, not the one that found the problem.
+   **Read the noise once per new task:** with every change committed and nothing untracked, `--against HEAD` runs the same kagestack on both sides. On each pass-count fact, the difference between the two sides' counts is that fact's noise gap. It is one rough reading of 5 runs a side. A dirty tree voids it.
+   Done when you know each pass-count fact's noise gap, even when it is 0.
+4. **Read the runs that lost** before you trust the table. A run that failed for a setup reason, such as a push that could not work, is a bug in the eval. A fact that fails on every run of both variants is a defect in the task or `score.py`, not a loss. Fix the eval, then rerun, or use `--score <dir>` when only `score.py` changed.
+5. **Decide.** Ship only if the variant wins on a fact from step 1 by at least 4 of 5 runs, and the variant's count minus the baseline's count is larger than that fact's noise gap. A smaller gap is a tie. Same result for more cost: do not ship. A change made after reading a task's runs is judged on a second task, not the one that found the problem.
 6. **Test a cut the same way.** To remove a rule or a playbook step, delete it in the working tree and run `--against HEAD`, so the committed copy is the baseline. A cut ships on a tie at equal or lower cost, because every rule a model already follows costs tokens on each run and buys nothing.
 
 ## Reply
