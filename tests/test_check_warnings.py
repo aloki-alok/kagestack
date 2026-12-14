@@ -217,3 +217,13 @@ def test_absolute_path_through_a_symlink_matches(repo, tmp_path_factory):
 
     assert result.returncode == 1, result.stderr
     assert 'src/a.py:2: unused value' in result.stdout
+
+
+def test_warning_moved_out_of_an_indent_passes(linted):
+    commit(linted, {'src/a.py': 'if True:\n    y = unused_value\n'})
+    git(linted, 'checkout', '-b', 'dedent')
+    commit(linted, {'src/a.py': 'y = unused_value\n'})
+
+    result = ks_check(linted, '--base', 'feature')
+
+    assert result.returncode == 0, result.stdout + result.stderr
