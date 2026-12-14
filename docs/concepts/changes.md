@@ -18,12 +18,20 @@ flowchart TD
   P --> Q["Dec 9: frontend rules load when an agent edits UI files"]
   Q --> R["Dec 9: ks check reads Go comments"]
   R --> S["Dec 9: files ks setup writes pass ks check"]
-  S --> T["Dec 11: ks proof finds the verdict past a greeting"]:::check
+  S --> T["Dec 11: ks proof finds the verdict past a greeting"]
+  T --> U["Dec 14: ks check sends back new lint warnings"]:::check
 ```
 
 # Changes, release by release
 
 kagestack changes almost every day, and I kept losing track of why. So each release here says what you or an agent saw before it, what changed, why, and the test behind it. The ideas that tied in a blind test are here too, marked as not shipped, because a failed idea is still worth remembering.
+
+## 0.48.0 · Dec 14 · ks check sends back new lint warnings
+
+- **Before:** A linter that only warns never stopped anyone. The dashboard holds 2,566 oxlint warnings, 224 of them in two React rules its config keeps at "warn" until the backlog reaches zero. Nothing blocked the next one, so the backlog only grew.
+- **After:** A `[warnings]` table in `kagestack.toml` lists commands that print `path:line: message` lines. `ks check` runs them and fails a branch that adds a warning on a line it changed. Old warnings on untouched lines pass, and a moved line is not new. `--staged` skips the linters.
+- **Why:** An audit of the dashboard found the same React habits in 20 of 30 issues. The linter already flags two of those habits, but its warnings never blocked a change. Blocking only new warnings stops the growth without a big-bang cleanup, for any repo and any linter.
+- **Proof:** On the dashboard, a clean edit to a file with 14 old warnings exits 0. A component that copies a prop into state and defines a component inside render exits 1, listing only its 2 lines. Two fresh reviews found a stderr gap, a substring match that excused `foo = unused` becoming `unused`, and an untested indent case. Each fix came with a test that was red first.
 
 ## 0.47.2 · Dec 11 · ks proof finds the verdict past a greeting
 
