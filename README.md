@@ -89,7 +89,7 @@ js = "npx oxlint -f unix"
 python = "ruff check --exit-zero --output-format concise"
 ```
 
-any linter works if it prints one `path:line: message` line per warning (`path:line:column:` works too). the old warnings stay until someone edits those lines, so the backlog shrinks as code changes. a warning on a line you only moved is not new. `--all` lists every warning. `--staged` skips the linters, so commits stay fast and CI catches them. a command that exits non-zero and prints no warning lines stops the check, so a broken linter never passes quietly.
+any linter works if it prints one `path:line: message` line per warning, on stdout or stderr (`path:line:column:` works too). the old warnings stay until someone edits those lines, so the backlog shrinks as code changes. a warning on a line you moved is not new: the branch removed a line with the same text somewhere. `--all` lists every warning. `--staged` skips the linters, so commits stay fast and CI catches them. a command that exits non-zero and prints no warning lines stops the check, so a broken linter never passes quietly.
 
 ## ks git-hook
 

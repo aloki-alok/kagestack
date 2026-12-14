@@ -374,9 +374,8 @@ def run_linter(command, top):
         errors='replace',
         cwd=top,
     )
-    found = [
-        match for line in run.stdout.splitlines() if (match := LINT_LINE.match(line))
-    ]
+    printed = f'{run.stdout}\n{run.stderr}'.splitlines()
+    found = [match for line in printed if (match := LINT_LINE.match(line))]
     if run.returncode and not found:
         raise LintCommandError(
             f'warnings command `{command}` exited {run.returncode} and printed'
@@ -392,11 +391,11 @@ def run_linter(command, top):
 
 
 def new_lint_warnings(top, diff):
+    removed = {line.strip() for line in diff.removed.splitlines()} - {''}
     for command in read_warning_commands(top):
         for hit in run_linter(command, top):
             added = diff.added.get(hit.path, ())
-            moved = hit.source.strip() and f'{hit.source.strip()}\n' in diff.removed
-            if hit.first_line in added and not moved:
+            if hit.first_line in added and hit.source.strip() not in removed:
                 yield hit
 
 

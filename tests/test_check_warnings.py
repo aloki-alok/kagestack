@@ -162,3 +162,58 @@ def test_bad_warnings_table_stops_the_check(repo):
 
     assert result.returncode == 2
     assert 'lint must be a command or a list' in result.stderr
+
+
+def test_new_warning_on_a_line_that_is_the_end_of_a_removed_line_fails(linted):
+    commit(linted, {'src/a.py': 'x = 1\nunused_value\n'})
+
+    result = ks_check(linted)
+
+    assert result.returncode == 1, result.stdout + result.stderr
+    assert 'src/a.py:2: unused value' in result.stdout
+
+
+def test_warning_moved_to_a_new_indent_passes(linted):
+    commit(linted, {'src/a.py': 'x = 1\nif x:\n    y = unused_value\n'})
+
+    result = ks_check(linted)
+
+    assert result.returncode == 0, result.stdout + result.stderr
+
+
+def test_warnings_printed_to_stderr_count(repo):
+    commit(
+        repo,
+        {
+            'lint.py': LINTER.replace("unused)]')", "unused)]', file=sys.stderr)"),
+            'kagestack.toml': manifest(f'{sys.executable} lint.py'),
+            'src/a.py': 'x = 1\n',
+        },
+    )
+    git(repo, 'checkout', '-b', 'feature')
+    commit(repo, {'src/a.py': 'x = 1\ny = unused_value\n'})
+
+    result = ks_check(repo)
+
+    assert result.returncode == 1, result.stderr
+    assert 'src/a.py:2: unused value' in result.stdout
+
+
+def test_absolute_path_through_a_symlink_matches(repo, tmp_path_factory):
+    link = tmp_path_factory.mktemp('links') / 'repo'
+    link.symlink_to(repo)
+    commit(
+        repo,
+        {
+            'lint.py': LINTER,
+            'kagestack.toml': manifest(f'{sys.executable} lint.py {link}/'),
+            'src/a.py': 'x = 1\n',
+        },
+    )
+    git(repo, 'checkout', '-b', 'feature')
+    commit(repo, {'src/a.py': 'x = 1\ny = unused_value\n'})
+
+    result = ks_check(repo)
+
+    assert result.returncode == 1, result.stderr
+    assert 'src/a.py:2: unused value' in result.stdout
