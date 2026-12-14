@@ -174,16 +174,13 @@ def own_commit():
     return commit
 
 
-def read_commands(root):
-    path = root / MANIFEST
-    if not path.exists():
-        raise ManifestError(f'no {MANIFEST}. run ks setup first.')
+def read_command_table(path, name):
     try:
-        table = tomllib.loads(path.read_text()).get('commands', {})
+        table = tomllib.loads(path.read_text()).get(name, {})
     except tomllib.TOMLDecodeError as error:
         raise ManifestError(f'{MANIFEST}: {error}') from error
     if not isinstance(table, dict):
-        raise ManifestError(f'{MANIFEST}: commands must be a table')
+        raise ManifestError(f'{MANIFEST}: {name} must be a table')
     commands = {}
     for key, value in table.items():
         value = [value] if isinstance(value, str) else value
@@ -192,9 +189,25 @@ def read_commands(root):
         ):
             raise ManifestError(f'{MANIFEST}: {key} must be a command or a list')
         commands[key] = value
+    return commands
+
+
+def read_commands(root):
+    path = root / MANIFEST
+    if not path.exists():
+        raise ManifestError(f'no {MANIFEST}. run ks setup first.')
+    commands = read_command_table(path, 'commands')
     if not commands.get('test'):
         raise ManifestError(f'{MANIFEST} needs a test command, or test = "none".')
     return commands
+
+
+def read_warning_commands(root):
+    path = root / MANIFEST
+    if not path.exists():
+        return []
+    table = read_command_table(path, 'warnings')
+    return [command for group in table.values() for command in group]
 
 
 def confirmed():

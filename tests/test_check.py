@@ -466,7 +466,7 @@ def test_comment_like_strings_pass(repo):
     assert result.returncode == 0, result.stdout
     assert result.stdout == (
         'no new comments, skipped tests, long functions, swallowed errors,'
-        ' any types, deep nesting or boosters\n'
+        ' any types, deep nesting, boosters or lint warnings\n'
     )
 
 
