@@ -9,7 +9,7 @@ import tempfile
 from pathlib import Path
 from typing import NamedTuple
 
-from ks.setup import MARK, read_commands
+from ks.setup import MARK, read_commands, read_warning_commands
 
 JS_LANGUAGES = ('javascript', 'typescript', 'tsx')
 OTHER_COMMENT_LANGUAGES = ('yaml', 'css', 'bash', 'go')
@@ -182,7 +182,14 @@ FINDINGS = {
         'say when the rule applies and why, in plain case. the model follows a'
         ' reason better than a shout.'
     ),
+    'lint-warning': (
+        'fix the warning on the line you changed. old warnings on lines you did'
+        ' not touch never block, so the backlog shrinks as code is edited.'
+    ),
 }
+LINT_LINE = re.compile(
+    r'^(?P<path>[^\s:][^:]*):(?P<line>\d+)(?::\d+)?:\s*(?P<message>\S.*)$'
+)
 INSTRUCTION_FILES = ('CLAUDE.md', 'CLAUDE.local.md', 'AGENTS.md', 'SKILL.md')
 BOOSTER = re.compile(r'\b(MUST|NEVER|ALWAYS|CRITICAL|IMPORTANT)\b')
 NESTED_RULES = ('function', 'nesting')
@@ -221,6 +228,10 @@ class Diff(NamedTuple):
     hunks: dict
     removed: str
     old_blobs: dict
+
+
+class LintCommandError(Exception):
+    pass
 
 
 def git(*args):
@@ -334,6 +345,59 @@ def booster_hits(paths):
         for number, line in enumerate(lines, start=1):
             if BOOSTER.search(line):
                 yield Hit(path, number, number, line.strip(), 'booster', line)
+
+
+def repo_path(printed, top):
+    path = Path(printed)
+    if not path.is_absolute():
+        return os.path.normpath(printed)
+    if path.resolve().is_relative_to(top):
+        return str(path.resolve().relative_to(top))
+    return None
+
+
+def source_line(path, number):
+    try:
+        lines = Path(path).read_text(errors='replace').splitlines()
+    except OSError:
+        return ''
+    return lines[number - 1] if number <= len(lines) else ''
+
+
+def run_linter(command, top):
+    run = subprocess.run(
+        command,
+        shell=True,
+        check=False,
+        capture_output=True,
+        text=True,
+        errors='replace',
+        cwd=top,
+    )
+    found = [
+        match for line in run.stdout.splitlines() if (match := LINT_LINE.match(line))
+    ]
+    if run.returncode and not found:
+        raise LintCommandError(
+            f'warnings command `{command}` exited {run.returncode} and printed'
+            ' no path:line: message lines'
+        )
+    for match in found:
+        if path := repo_path(match['path'], top):
+            number = int(match['line'])
+            message = match['message']
+            yield Hit(
+                path, number, number, message, 'lint-warning', source_line(path, number)
+            )
+
+
+def new_lint_warnings(top, diff):
+    for command in read_warning_commands(top):
+        for hit in run_linter(command, top):
+            added = diff.added.get(hit.path, ())
+            moved = hit.source.strip() and f'{hit.source.strip()}\n' in diff.removed
+            if hit.first_line in added and not moved:
+                yield hit
 
 
 def is_directive(hit):
@@ -466,6 +530,8 @@ def summary(rule, hits):
         return f'{len(hits)} blocks nested {NESTING_LIMIT + 1} deep'
     if rule == 'booster':
         return f'{len(hits)} boosters in instruction files'
+    if rule == 'lint-warning':
+        return f'{len(hits)} new lint warnings'
     return f'{len(hits)} functions over {FUNCTION_LIMIT} lines'
 
 
@@ -480,7 +546,7 @@ def report(hits):
     if not hits:
         print(
             'no new comments, skipped tests, long functions, swallowed errors,'
-            ' any types, deep nesting or boosters'
+            ' any types, deep nesting, boosters or lint warnings'
         )
     return 1 if hits else 0
 
@@ -512,8 +578,10 @@ def check(args):
     before, after = {}, functions_by_first_line(found)
     if any(hit.rule == 'function' and length(hit) > FUNCTION_LIMIT for hit in found):
         before = functions_before(diff)
-    hits = sorted(hit for hit in found if is_new_finding(hit, diff, before, after))
-    return report(outermost(hits))
+    hits = [hit for hit in found if is_new_finding(hit, diff, before, after)]
+    if not args.staged:
+        hits += new_lint_warnings(top, diff)
+    return report(outermost(sorted(hits)))
 
 
 def ci(args):

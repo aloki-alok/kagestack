@@ -3,7 +3,7 @@ import importlib.metadata
 import subprocess
 import sys
 
-from ks.check import check, ci
+from ks.check import LintCommandError, check, ci
 from ks.doctor import doctor
 from ks.githook import git_hook
 from ks.package import package
@@ -100,6 +100,6 @@ def main():
         reason = error.stderr.strip() or f'{" ".join(error.cmd[:2])} failed'
         print(f'ks: {reason}', file=sys.stderr)
         return 2
-    except ManifestError as error:
+    except (ManifestError, LintCommandError) as error:
         print(f'ks: {error}', file=sys.stderr)
         return 2

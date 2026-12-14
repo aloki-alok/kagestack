@@ -79,6 +79,18 @@ it checks only lines your branch added since it left main, so an old repo can st
 
 put the why in a name, a test, or the commit message.
 
+### new lint warnings
+
+a linter that only warns lets warnings pile up, and nobody fixes 200 of them at once. list the commands that print the warnings in `kagestack.toml`, and `ks check` fails a branch that adds one on a line it changed:
+
+```toml
+[warnings]
+js = "npx oxlint -f unix"
+python = "ruff check --exit-zero --output-format concise"
+```
+
+any linter works if it prints one `path:line: message` line per warning (`path:line:column:` works too). the old warnings stay until someone edits those lines, so the backlog shrinks as code changes. a warning on a line you only moved is not new. `--all` lists every warning. `--staged` skips the linters, so commits stay fast and CI catches them. a command that exits non-zero and prints no warning lines stops the check, so a broken linter never passes quietly.
+
 ## ks git-hook
 
 makes every commit in every repo on this machine run `ks check` on the lines it adds. merges and cherry-picks are skipped. it works the same for claude code, codex, opencode, cursor and people, since they all commit through git. each repo's own hooks still run after it. a repo with its own hooks folder (husky) skips it, so add `ks check --staged` to that repo's pre-commit.
