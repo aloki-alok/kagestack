@@ -19,12 +19,21 @@ flowchart TD
   Q --> R["Dec 9: ks check reads Go comments"]
   R --> S["Dec 9: files ks setup writes pass ks check"]
   S --> T["Dec 11: ks proof finds the verdict past a greeting"]
-  T --> U["Dec 14: ks check sends back new lint warnings"]:::check
+  T --> U["Dec 14: ks check sends back new lint warnings"]
+  U --> V["Dec 22: fewer interruptions and proof tied to the checkout"]:::check
 ```
 
 # Changes, release by release
 
 kagestack changes almost every day, and I kept losing track of why. So each release here says what you or an agent saw before it, what changed, why, and the test behind it. The ideas that tied in a blind test are here too, marked as not shipped, because a failed idea is still worth remembering.
+
+## 0.48.1 · Dec 22 · Fewer interruptions during long tasks
+
+Claude can ask for missing details and approval while the decision hook still sends routine offers back for action. The hook uses wording as a clue. It can miss an offer or ask Claude to reconsider a real question.
+
+Monitor can poll while Claude keeps working. The handoff reminder appears when an attended session reaches its configured compaction count.
+
+On macOS and Linux, a running `ks proof` lets Claude report “Proof is still running.” The hook still checks success claims. If HEAD changes, or Git records a switch away and back in its reflog, the proof command refuses to save the verdict. Run it again on the intended commit.
 
 ## 0.48.0 · Dec 14 · ks check sends back new lint warnings
 
