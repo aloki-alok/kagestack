@@ -4,16 +4,19 @@ import re
 import sys
 from pathlib import Path
 
-OFFER = re.compile(
-    r'\b(want me to|should i|shall i|would you like|do you want|'
-    r'let me know (whether|which)|say (yes|go|the word)|pick one|'
-    r'which (one|option) (do )?you)\b',
+ROUTINE = re.compile(
+    r'^(?:(?:(?:do you )?want me to|would you like me to|should i|shall i|can i|'
+    r'may i|say (?:yes|go|the word) and i(?: will|[’\x27]ll))\s+)?'
+    r'(?:go ahead and )?(?:git )?(?:run|rerun|test|check|verify|review|inspect|look|read|'
+    r'search|investigate|debug|fix|patch|build|implement|add|update|write|edit|'
+    r'refactor|format|lint|commit|push|open|create|merge|deploy|continue|proceed)\b',
     re.IGNORECASE,
 )
 
 ONE_WAY_DOOR = re.compile(
     r'(?<![\w-])(prod|production|migrat\w*|odoo_update|refund\w*|stripe|'
-    r'invoice|force-push)(?![\w-])',
+    r'invoice|force-push|main|master|protected|restart|billing|permissions?|'
+    r'access|auth|customer|payment|approve|approval)(?![\w-])',
     re.IGNORECASE,
 )
 
@@ -33,8 +36,8 @@ def decide_reason():
         '',
     )
     return (
-        'Your reply ends with a question. Keep it only for a one-way door, or if '
-        f'the user asked you to check first. {one_way} Otherwise do what you would '
+        'Your reply offers a routine step. Keep the question if you need missing '
+        f'information, approval or a product decision. {one_way} Otherwise do what you would '
         'recommend, or drop the question, and list your calls under **Decided**.'
     )
 
@@ -45,9 +48,13 @@ def asks(message):
         return False
     if ONE_WAY_DOOR.search(paragraphs[-1]):
         return False
-    unquoted = re.sub(r'"[^"]*"|“[^”]*”|`[^`]*`', '', paragraphs[-1])
+    unquoted = re.sub(r'"[^"]*"|“[^”]*”', '', paragraphs[-1])
+    unquoted = re.sub(r'`([^`?]*)`', r'\1', unquoted)
     last = re.split(r'(?<=[.!?])\s+', unquoted.strip())[-1].rstrip('*_ )')
-    return last.endswith('?') or bool(OFFER.search(last))
+    last = last.lstrip('*_ ')
+    return bool(ROUTINE.match(last)) and (
+        last.endswith('?') or last.lower().startswith('say ')
+    )
 
 
 def main():
