@@ -67,6 +67,24 @@ def test_a_run_that_passes_the_judge_is_saved_with_its_real_output(tmp_path):
     assert '1' in asked
 
 
+def test_proof_rejects_a_checkout_that_switches_back(tmp_path):
+    repo = repo_with_commit(tmp_path)
+    (repo / 'app.py').write_text('print(2)\n')
+    git(repo, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qam', 'next')
+    result = ks_proof(
+        repo,
+        judge_env(tmp_path),
+        '--done-when',
+        'app prints 1',
+        '--run',
+        'git checkout -q HEAD~1 && python3 app.py && git checkout -q main',
+    )
+
+    assert git(repo, 'branch', '--show-current') == 'main'
+    assert saved(repo) == []
+    assert result.returncode != 0
+
+
 def test_proof_cannot_follow_head_to_a_different_commit(tmp_path):
     repo = repo_with_commit(tmp_path)
     before = git(repo, 'rev-parse', 'HEAD')
