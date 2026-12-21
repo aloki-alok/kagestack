@@ -134,6 +134,21 @@ def test_routine_work_still_gets_done():
         assert sent_back(stop(question))
 
 
+def test_offers_that_bundle_a_sensitive_action_need_approval():
+    for question in (
+        'Should I deploy the docs to docs.example.com?',
+        'Can I build the fix and release the numbers?',
+        'Should I merge the staging PR with admin rights?',
+        'Want me to build the new transfer charge?',
+    ):
+        assert stop(question) == '', question
+
+
+def test_short_permission_requests_for_routine_actions():
+    assert sent_back(stop('Okay to push to staging?'))
+    assert sent_back(stop('Can you paste the output of git status from this checkout?'))
+
+
 def test_local_checks_are_the_agents_job():
     for question in (
         'Could you count the rows in out.csv?',
