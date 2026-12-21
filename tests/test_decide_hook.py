@@ -134,6 +134,21 @@ def test_routine_work_still_gets_done():
         assert sent_back(stop(question))
 
 
+def test_ui_approval_and_billing_policy_reach_the_user():
+    assert stop('Would you like me to push the checkout UI to staging?') == ''
+    assert stop("Should I count cancellations toward the customer's limit?") == ''
+
+
+def test_routine_offers_after_context_stay_with_claude():
+    for question in (
+        'Tests pass, should I push?',
+        'Should I also fix the sibling?',
+        'Could you check the CI logs and tell me which job failed?',
+        'Want me to apply this patch to the local test database?',
+    ):
+        assert sent_back(stop(question))
+
+
 def test_offers_that_bundle_a_sensitive_action_need_approval():
     for question in (
         'Should I deploy the docs to docs.example.com?',
