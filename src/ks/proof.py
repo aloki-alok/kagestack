@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import secrets
 import shutil
@@ -146,6 +147,17 @@ def proof(args):
     if args.files and not usable(args.files):
         return 2
     head = git('rev-parse', '--verify', 'HEAD')
+    if os.name != 'posix':
+        return judge_commit(args, head)
+    import fcntl
+
+    lock = folder_for('running', head) / 'proof.lock'
+    with lock.open('a') as handle:
+        fcntl.flock(handle, fcntl.LOCK_SH)
+        return judge_commit(args, head)
+
+
+def judge_commit(args, head):
     output = run_at_commit(args.run_command) if args.run_command else ''
     if output is None:
         return 2
