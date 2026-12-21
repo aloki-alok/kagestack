@@ -134,6 +134,12 @@ def test_routine_work_still_gets_done():
         assert sent_back(stop(question))
 
 
+def test_commas_and_prerequisites_do_not_change_the_target():
+    assert stop('Should I deploy to docs.example.com after staging passes?') == ''
+    assert stop('Should I deploy to production, check the logs?') == ''
+    assert sent_back(stop('Should I run tests, lint, and build?'))
+
+
 def test_ui_approval_and_billing_policy_reach_the_user():
     assert stop('Would you like me to push the checkout UI to staging?') == ''
     assert stop("Should I count cancellations toward the customer's limit?") == ''
