@@ -67,6 +67,23 @@ def test_a_run_that_passes_the_judge_is_saved_with_its_real_output(tmp_path):
     assert '1' in asked
 
 
+def test_proof_cannot_follow_head_to_a_different_commit(tmp_path):
+    repo = repo_with_commit(tmp_path)
+    before = git(repo, 'rev-parse', 'HEAD')
+    result = ks_proof(
+        repo,
+        judge_env(tmp_path),
+        '--done-when',
+        'app prints 1',
+        '--run',
+        'python3 app.py && git -c user.name=t -c user.email=t@t commit --allow-empty -qm next',
+    )
+
+    assert git(repo, 'rev-parse', 'HEAD') != before
+    assert saved(repo) == []
+    assert result.returncode != 0
+
+
 def test_a_failing_command_is_not_proof(tmp_path):
     repo = repo_with_commit(tmp_path)
 

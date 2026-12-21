@@ -116,6 +116,24 @@ def test_question_earlier_in_the_reply_does_not_count():
     assert stop(reply) == ''
 
 
+def test_approvals_and_missing_information_reach_the_user():
+    for question in (
+        'Are you happy with this banner, so I can push it and open its PR?',
+        'Can I pull main and restart Grafana on the server?',
+        'Should I merge this into `main`?',
+        'Do you want me to grant access to the contractor?',
+        'Which account should I use?',
+        'Can you send a screenshot?',
+        'Should I charge the customer again?',
+    ):
+        assert stop(question) == '', question
+
+
+def test_routine_work_still_gets_done():
+    for question in ('Should I run the tests?', 'Can I check the logs?', 'Open a PR?'):
+        assert sent_back(stop(question))
+
+
 def test_second_stop_in_a_row_finishes_so_a_real_ask_reaches_the_user():
     assert stop('Deploy to prod now?', active=True) == ''
 
