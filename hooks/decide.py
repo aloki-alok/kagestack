@@ -4,11 +4,21 @@ import re
 import sys
 from pathlib import Path
 
+REQUEST = re.compile(
+    r'^(?:(?:do you )?want me to|would you like me to|should i|shall i|can i|'
+    r'may i|could i|(?:can|could|would) you|say (?:yes|go|the word) and i(?: will|[’\x27]ll))'
+    r'\s+(?:please |go ahead and )?',
+    re.IGNORECASE,
+)
+
+INSPECTION = re.compile(
+    r'^(?:read|inspect|review|search|look up|look at|count|find|list|compare|'
+    r'check|verify|investigate|grep|git status|gh pr view)\b',
+    re.IGNORECASE,
+)
+
 ROUTINE = re.compile(
-    r'^(?:(?:(?:do you )?want me to|would you like me to|should i|shall i|can i|'
-    r'may i|say (?:yes|go|the word) and i(?: will|[’\x27]ll))\s+)?'
-    r'(?:go ahead and )?(?:git )?(?:run|rerun|test|check|verify|review|inspect|look|read|'
-    r'search|investigate|debug|fix|patch|build|implement|add|update|write|edit|'
+    r'^(?:git )?(?:run|rerun|test|debug|fix|patch|build|implement|add|update|write|edit|'
     r'refactor|format|lint|commit|push|open|create|merge|deploy|continue|proceed)\b',
     re.IGNORECASE,
 )
@@ -16,7 +26,8 @@ ROUTINE = re.compile(
 ONE_WAY_DOOR = re.compile(
     r'(?<![\w-])(prod|production|migrat\w*|odoo_update|refund\w*|stripe|'
     r'invoice|force-push|main|master|protected|restart|billing|permissions?|'
-    r'access|auth|customer|payment|approve|approval)(?![\w-])',
+    r'access|auth|customer|payment|approve|approval|grant|delete(?! the local branch)|'
+    r'publish|send)(?![\w-])',
     re.IGNORECASE,
 )
 
@@ -46,15 +57,20 @@ def asks(message):
     paragraphs = [p.strip() for p in re.split(r'\n\s*\n', message) if p.strip()]
     if not paragraphs:
         return False
-    if ONE_WAY_DOOR.search(paragraphs[-1]):
-        return False
     unquoted = re.sub(r'"[^"]*"|“[^”]*”', '', paragraphs[-1])
     unquoted = re.sub(r'`([^`?]*)`', r'\1', unquoted)
     last = re.split(r'(?<=[.!?])\s+', unquoted.strip())[-1].rstrip('*_ )')
     last = last.lstrip('*_ ')
-    return bool(ROUTINE.match(last)) and (
-        last.endswith('?') or last.lower().startswith('say ')
-    )
+    if not last.endswith('?') and not last.lower().startswith('say '):
+        return False
+    if re.search(r'\b(your|you see|you confirm|you prefer|or)\b', last, re.I):
+        return False
+    action = REQUEST.sub('', last)
+    if not re.search(r'\b(?:and|then)\b', action, re.I) and (
+        INSPECTION.match(action) or re.match(r'restart (?:the )?local\b', action, re.I)
+    ):
+        return True
+    return bool(ROUTINE.match(action) and not ONE_WAY_DOOR.search(paragraphs[-1]))
 
 
 def main():
