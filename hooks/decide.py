@@ -67,12 +67,16 @@ def asks(message):
         return False
     if re.search(r'\b(your|you see|you confirm|you prefer|or)\b', last, re.I):
         return False
-    action = REQUEST.sub('', re.split(r'[,;:]\s+', last)[-1])
+    clauses = re.split(r'[,;:]\s+', last, maxsplit=1)
+    action = REQUEST.sub('', clauses[-1] if REQUEST.match(clauses[-1]) else last)
     if re.search(r'\bdeploy\b', action, re.I) and not re.search(
-        r'\b(?:staging|local|dev)\b', action, re.I
+        r'\bdeploy (?:it )?to (?:staging|local|dev)\b|'
+        r'\bmerge to (?:staging|local|dev) and deploy (?:it )?there\b',
+        action,
+        re.I,
     ):
         return False
-    if not re.search(r'\b(?:and|then|before|after)\b', action, re.I) and (
+    if not re.search(r'[,;]|\b(?:and|then|before|after)\b', last, re.I) and (
         INSPECTION.match(action) or re.match(r'restart (?:the )?local\b', action, re.I)
     ):
         return True
