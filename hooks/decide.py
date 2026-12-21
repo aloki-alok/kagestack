@@ -6,14 +6,16 @@ from pathlib import Path
 
 REQUEST = re.compile(
     r'^(?:(?:do you )?want me to|would you like me to|should i|shall i|can i|'
-    r'may i|could i|(?:can|could|would) you|say (?:yes|go|the word) and i(?: will|[’\x27]ll))'
+    r'may i|could i|(?:can|could|would) you|(?:ok(?:ay)?|ready) (?:for me )?to|'
+    r'say (?:yes|go|the word) and i(?: will|[’\x27]ll))'
     r'\s+(?:please |go ahead and )?',
     re.IGNORECASE,
 )
 
 INSPECTION = re.compile(
     r'^(?:read|inspect|review|search|look up|look at|count|find|list|compare|'
-    r'check|verify|investigate|grep|git status|gh pr view)\b',
+    r'check|verify|investigate|grep|git status|gh pr view|'
+    r'(?:paste|share|show) (?:the )?(?:output of |results? of )?(?:git|gh|pytest))\b',
     re.IGNORECASE,
 )
 
@@ -27,7 +29,7 @@ ONE_WAY_DOOR = re.compile(
     r'(?<![\w-])(prod|production|migrat\w*|odoo_update|refund\w*|stripe|'
     r'invoice|force-push|main|master|protected|restart|billing|permissions?|'
     r'access|auth|customer|payment|approve|approval|grant|delete(?! the local branch)|'
-    r'publish|send)(?![\w-])',
+    r'publish|send|live|release|admin|charge\w*)(?![\w-])',
     re.IGNORECASE,
 )
 
@@ -66,7 +68,11 @@ def asks(message):
     if re.search(r'\b(your|you see|you confirm|you prefer|or)\b', last, re.I):
         return False
     action = REQUEST.sub('', last)
-    if not re.search(r'\b(?:and|then)\b', action, re.I) and (
+    if re.search(r'\bdeploy\b', action, re.I) and not re.search(
+        r'\b(?:staging|local|dev)\b', action, re.I
+    ):
+        return False
+    if not re.search(r'\b(?:and|then|before|after)\b', action, re.I) and (
         INSPECTION.match(action) or re.match(r'restart (?:the )?local\b', action, re.I)
     ):
         return True
