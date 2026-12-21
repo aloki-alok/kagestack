@@ -158,6 +158,7 @@ def proof(args):
 
 
 def judge_commit(args, head):
+    history = git('reflog', 'show', '--format=%H', 'HEAD')
     output = run_at_commit(args.run_command) if args.run_command else ''
     if output is None:
         return 2
@@ -173,7 +174,10 @@ def judge_commit(args, head):
         print(verdict, file=sys.stderr)
         fail('the judge did not pass it, so nothing was saved')
         return 2
-    if git('rev-parse', '--verify', 'HEAD') != head:
+    if (
+        git('rev-parse', '--verify', 'HEAD') != head
+        or git('reflog', 'show', '--format=%H', 'HEAD') != history
+    ):
         fail('HEAD changed during proof. Run proof again at the new commit.')
         return 2
     return save_judged(args, output, verdict, head)
