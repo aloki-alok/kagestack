@@ -1,5 +1,6 @@
 import json
 import os
+import shlex
 import subprocess
 import sys
 import time
@@ -81,6 +82,36 @@ def sent_back(output):
     served = json.loads(output)
     assert served['decision'] == 'block'
     return served['reason']
+
+
+def test_only_a_live_proof_allows_a_status_update(tmp_path):
+    repo = branch_with_work(tmp_path)
+    message = 'Proof is still running.'
+    assert sent_back(stop(repo, message))
+    probe = tmp_path / 'probe.py'
+    probe.write_text(
+        f'import sys\nsys.path.insert(0, {str(Path(__file__).parent)!r})\n'
+        'from test_proof_hook import stop, sent_back\n'
+        f'assert stop(".", {message!r}) == ""\n'
+        'assert sent_back(stop(".", "Fixed. Proof is still running."))\n'
+    )
+    result = subprocess.run(
+        [
+            KS,
+            'proof',
+            '--done-when',
+            'only the status gets through',
+            '--run',
+            shlex.join([sys.executable, str(probe)]),
+        ],
+        cwd=repo,
+        capture_output=True,
+        text=True,
+        env=judge_env(tmp_path, 'FAIL'),
+    )
+
+    assert 'judge did not pass' in result.stderr
+    assert sent_back(stop(repo, message))
 
 
 def test_done_claim_on_new_commits_without_proof_is_sent_back(tmp_path):
