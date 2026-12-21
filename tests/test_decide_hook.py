@@ -134,6 +134,22 @@ def test_routine_work_still_gets_done():
         assert sent_back(stop(question))
 
 
+def test_local_checks_are_the_agents_job():
+    for question in (
+        'Could you count the rows in out.csv?',
+        'Can you run `pytest tests/test_import.py` and paste the result?',
+        'Can I restart the local dev server?',
+        'Should I read the production logs?',
+        'Can I review the refund permissions diff?',
+    ):
+        assert sent_back(stop(question))
+
+
+def test_questions_about_the_users_device_reach_them():
+    assert stop('Can you check the preview on your phone?') == ''
+    assert stop('Can you run this on your laptop?') == ''
+
+
 def test_second_stop_in_a_row_finishes_so_a_real_ask_reaches_the_user():
     assert stop('Deploy to prod now?', active=True) == ''
 
