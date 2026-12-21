@@ -35,12 +35,39 @@ def verdict_of(path):
     return verdict if isinstance(verdict, str) else ''
 
 
+def proof_running(head):
+    if os.name != 'posix':
+        return False
+    import fcntl
+
+    lock = gate.git('rev-parse', '--git-path', f'kagestack-running/{head}/proof.lock')
+    try:
+        with open(lock, 'rb') as handle:
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        return True
+    except OSError:
+        return False
+    return False
+
+
 def send_back_unproven(event):
     message = event.get('last_assistant_message')
     if not isinstance(message, str) or ESCAPE.search(message):
         return
     _, head = gate.session_work(event)
     if not head or judged_pass(head):
+        return
+    if proof_running(head):
+        if re.fullmatch(
+            r'(?:ks )?proof is (?:still )?running[.]?', message.strip(), re.I
+        ):
+            return
+        reason = (
+            f'Proof is running for {head[:12]}. Keep working or report '
+            '"Proof is still running." Wait for a pass before claiming success.'
+        )
+        print(json.dumps({'decision': 'block', 'reason': reason}))
         return
     outcome = '--done-when "<what a user sees when it works>"'
     run = gate.ks_command('proof', outcome, '--run "<command>"')

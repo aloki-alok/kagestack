@@ -116,6 +116,76 @@ def test_question_earlier_in_the_reply_does_not_count():
     assert stop(reply) == ''
 
 
+def test_approvals_and_missing_information_reach_the_user():
+    for question in (
+        'Are you happy with this banner, so I can push it and open its PR?',
+        'Can I pull main and restart Grafana on the server?',
+        'Should I merge this into `main`?',
+        'Do you want me to grant access to the contractor?',
+        'Which account should I use?',
+        'Can you send a screenshot?',
+        'Should I charge the customer again?',
+    ):
+        assert stop(question) == '', question
+
+
+def test_routine_work_still_gets_done():
+    for question in ('Should I run the tests?', 'Can I check the logs?', 'Open a PR?'):
+        assert sent_back(stop(question))
+
+
+def test_commas_and_prerequisites_do_not_change_the_target():
+    assert stop('Should I deploy to docs.example.com after staging passes?') == ''
+    assert stop('Should I deploy to production, check the logs?') == ''
+    assert sent_back(stop('Should I run tests, lint, and build?'))
+
+
+def test_ui_approval_and_billing_policy_reach_the_user():
+    assert stop('Would you like me to push the checkout UI to staging?') == ''
+    assert stop("Should I count cancellations toward the customer's limit?") == ''
+
+
+def test_routine_offers_after_context_stay_with_claude():
+    for question in (
+        'Tests pass, should I push?',
+        'Should I also fix the sibling?',
+        'Could you check the CI logs and tell me which job failed?',
+        'Want me to apply this patch to the local test database?',
+    ):
+        assert sent_back(stop(question))
+
+
+def test_offers_that_bundle_a_sensitive_action_need_approval():
+    for question in (
+        'Should I deploy the docs to docs.example.com?',
+        'Can I build the fix and release the numbers?',
+        'Should I merge the staging PR with admin rights?',
+        'Want me to build the new transfer charge?',
+    ):
+        assert stop(question) == '', question
+
+
+def test_short_permission_requests_for_routine_actions():
+    assert sent_back(stop('Okay to push to staging?'))
+    assert sent_back(stop('Can you paste the output of git status from this checkout?'))
+
+
+def test_local_checks_are_the_agents_job():
+    for question in (
+        'Could you count the rows in out.csv?',
+        'Can you run `pytest tests/test_import.py` and paste the result?',
+        'Can I restart the local dev server?',
+        'Should I read the production logs?',
+        'Can I review the refund permissions diff?',
+    ):
+        assert sent_back(stop(question))
+
+
+def test_questions_about_the_users_device_reach_them():
+    assert stop('Can you check the preview on your phone?') == ''
+    assert stop('Can you run this on your laptop?') == ''
+
+
 def test_second_stop_in_a_row_finishes_so_a_real_ask_reaches_the_user():
     assert stop('Deploy to prod now?', active=True) == ''
 

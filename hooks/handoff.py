@@ -48,7 +48,7 @@ def main():
         count = compactions(event['transcript_path'])
     except (ValueError, KeyError, OSError):
         return
-    if count >= after:
+    if count == after:
         context = HANDOFF.format(count=count)
         print(
             json.dumps(

@@ -57,6 +57,10 @@ def test_third_compaction_asks_for_a_handoff(tmp_path):
     assert '3 times' in context
 
 
+def test_reminder_does_not_repeat_after_the_threshold(tmp_path):
+    assert start(transcript(tmp_path, [BOUNDARY] * 4)) == ''
+
+
 def test_second_compaction_says_nothing(tmp_path):
     path = transcript(tmp_path, [TURN, BOUNDARY, TURN, BOUNDARY])
 

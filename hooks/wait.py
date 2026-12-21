@@ -103,6 +103,8 @@ def main():
         event = json.load(sys.stdin)
     except ValueError:
         return
+    if event.get('tool_name') != 'Bash':
+        return
     command = event.get('tool_input') or {}
     if command.get('run_in_background') or not waits(command.get('command') or ''):
         return

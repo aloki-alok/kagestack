@@ -12,11 +12,11 @@ POLL_LOOP = (
 )
 
 
-def run(command, background=False, env=None):
+def run(command, background=False, env=None, tool='Bash'):
     clean = {k: v for k, v in os.environ.items() if not k.startswith('KS_')}
     event = {
         'hook_event_name': 'PreToolUse',
-        'tool_name': 'Bash',
+        'tool_name': tool,
         'tool_input': {'command': command, 'run_in_background': background},
     }
     return subprocess.run(
@@ -35,6 +35,11 @@ def denied(output):
     assert served['hookEventName'] == 'PreToolUse'
     assert served['permissionDecision'] == 'deny'
     return served['permissionDecisionReason']
+
+
+def test_monitor_can_poll_while_foreground_bash_cannot():
+    assert run(POLL_LOOP, tool='Monitor') == ''
+    assert denied(run(POLL_LOOP))
 
 
 def test_foreground_poll_loop_is_sent_to_the_background():

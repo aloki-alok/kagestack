@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import secrets
 import shutil
@@ -145,6 +146,19 @@ def proof(args):
         return 2
     if args.files and not usable(args.files):
         return 2
+    head = git('rev-parse', '--verify', 'HEAD')
+    if os.name != 'posix':
+        return judge_commit(args, head)
+    import fcntl
+
+    lock = folder_for('running', head) / 'proof.lock'
+    with lock.open('a') as handle:
+        fcntl.flock(handle, fcntl.LOCK_SH)
+        return judge_commit(args, head)
+
+
+def judge_commit(args, head):
+    history = git('reflog', 'show', '--format=%H', 'HEAD')
     output = run_at_commit(args.run_command) if args.run_command else ''
     if output is None:
         return 2
@@ -160,11 +174,17 @@ def proof(args):
         print(verdict, file=sys.stderr)
         fail('the judge did not pass it, so nothing was saved')
         return 2
-    return save_judged(args, output, verdict)
+    if (
+        git('rev-parse', '--verify', 'HEAD') != head
+        or git('reflog', 'show', '--format=%H', 'HEAD') != history
+    ):
+        fail('HEAD changed during proof. Run proof again at the new commit.')
+        return 2
+    return save_judged(args, output, verdict, head)
 
 
-def save_judged(args, output, verdict):
-    folder = folder_for('proof', 'HEAD')
+def save_judged(args, output, verdict, head):
+    folder = folder_for('proof', head)
     stamp = time.time_ns()
     record = {'done_when': args.done_when, 'verdict': verdict}
     if args.run_command:
