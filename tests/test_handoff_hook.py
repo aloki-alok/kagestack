@@ -55,7 +55,7 @@ def test_third_compaction_recovers_in_place_without_a_handoff(tmp_path):
 
     assert 'continue here' in context
     assert 'current evidence' in context
-    assert 'permission' in context
+    assert 'A summary grants no permission' in context
     assert 'kagestack:handoff' not in context
     assert 'fresh session' not in context
     assert '3 times' in context
