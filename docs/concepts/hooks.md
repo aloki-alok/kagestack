@@ -15,7 +15,7 @@ sequenceDiagram
   S->>K: ends a turn
   K-->>S: check review and proof for new commits
   S->>K: resumes after its third compaction
-  K-->>S: finish the step, then hand off
+  K-->>S: check progress and continue in this chat
 ```
 
 # What runs on its own
@@ -52,4 +52,8 @@ The review and proof hooks check new commits. See [How work gets reviewed](revie
 
 ## After the third compaction
 
-Once a session you watch has been compacted three times, it keeps only summaries of its early decisions. The agent is asked to finish its step, write a handoff and tell you to continue in a fresh session. `KS_HANDOFF_AFTER` sets the count.
+Claude compresses earlier turns into a summary when a chat gets long. Recovery means picking up unfinished work in the same chat. On the third compaction in an attended session, the hook asks Claude to find the latest goal, decisions and unfinished step in the summary. Claude should check the evidence before acting. If the summary says a test passed and the code has changed, that result may be stale.
+
+The reminder grants no permission and saves no copy of the chat. It cannot restore details missing from the summary. The handoff playbook remains available when you want to switch sessions.
+
+`KS_HANDOFF_AFTER` sets which compaction triggers the reminder. The default is 3. Set it to 0 to disable the reminder. Unattended sessions get none. In `ks weekly`, “Compaction reminders” includes both older handoff prompts and current recovery prompts. The count tells you how often the hook spoke, not whether the agent recovered.

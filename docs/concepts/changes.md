@@ -23,12 +23,19 @@ flowchart TD
   U --> V["Dec 22: fewer interruptions and proof tied to the checkout"]
   V --> W["Dec 22: ks weekly compares hook activity across two weeks"]
   W --> X["Dec 22: agents check authority before acting"]
-  X --> Y["Dec 22: weekly reports count question endings"]:::check
+  X --> Y["Dec 22: weekly reports count question endings"]
+  Y --> Z["Dec 22: long chats continue in place"]:::check
 ```
 
 # Changes, release by release
 
 kagestack changes almost every day, and I kept losing track of why. So each release here says what you or an agent saw before it, what changed, why, and the test behind it. The ideas that tied in a blind test are here too, marked as not shipped, because a failed idea is still worth remembering.
+
+## 0.52.0 · Dec 22 · Keep working in the same chat
+
+The third compaction used to tell Claude to hand off the task and ask you to start a fresh chat. That playbook includes a commit and a push.
+
+The [compaction reminder](hooks.md#after-the-third-compaction) now asks Claude to check the unfinished step against current evidence and continue here. The hook tests cover the trigger, the off switch and unattended sessions. Run `python -m pytest -q tests/test_handoff_hook.py` to check them.
 
 ## 0.51.0 · Dec 22 · Compare replies across a hook change
 

@@ -9,7 +9,7 @@ flowchart TD
   END -->|new commits| REV["A fresh reviewer reads them"]:::check
   START --> DEC["Check authority and what can be undone"]
   END --> YOU["Reply to you"]:::you
-  LONG["Third compaction"]:::check -.-> HAND["Hand off to a fresh session"]
+  LONG["Third compaction"]:::check -.-> CHECK["Check progress and continue in this chat"]
 ```
 
 # How kagestack works
