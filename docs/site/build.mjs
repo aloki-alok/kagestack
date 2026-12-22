@@ -52,4 +52,5 @@ ${script}</script></body></html>
 `)
 cpSync(join(here, 'fonts'), join(dirname(out), 'fonts'), { recursive: true })
 cpSync(out, join(dirname(out), '404.html'))
+cpSync(join(here, 'loop.html'), join(dirname(out), 'loop.html'))
 console.log('wrote', out, pages.length, 'pages')
