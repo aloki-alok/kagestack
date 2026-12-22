@@ -146,6 +146,12 @@ def session(path, monday, weeks, seen, quality):
             quality['undated'] += 1
             continue
         index = (day - monday).days // 7 + 1
+        if index > 1 and pending is not None:
+            following = Counter()
+            pending = None if request else record(event, content, following, pending)
+            if pending is following:
+                pending = None
+            continue
         uid = event.get('uuid')
         if index not in (0, 1) or (uid and uid in seen):
             continue

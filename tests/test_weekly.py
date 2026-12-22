@@ -212,3 +212,25 @@ def test_retry_belongs_to_the_week_that_blocked_it(tmp_path):
     previous, current = json.loads(run(tmp_path, '--json').stdout)['weeks']
     assert previous['other']['text_only'] == 1
     assert current['other']['text_only'] == 0
+
+
+def test_last_retry_is_stable_when_next_week_arrives(tmp_path):
+    boundary = '2026-12-20T18:30:00Z'
+    write(
+        tmp_path,
+        'project/chat.jsonl',
+        [
+            stop(
+                'previous',
+                'Your reply offers a routine step',
+                timestamp='2026-12-20T18:29:59Z',
+            ),
+            dict(
+                message('assistant', [{'type': 'text', 'text': 'rewritten'}]),
+                timestamp=boundary,
+            ),
+            stop('next', timestamp=boundary),
+        ],
+    )
+    live = json.loads(run(tmp_path, '--json').stdout)['weeks'][1]['other']
+    assert live['text_only'] == live['stops'] == 1
