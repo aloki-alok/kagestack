@@ -150,3 +150,65 @@ def test_judges_and_channel_sessions_are_separate(tmp_path):
     assert channel['tools'] == channel['errors'] == 1
     assert channel['compactions'] == channel['reminders'] == 1
     assert 'secret' not in result.stdout
+
+
+def test_original_and_fork_each_count_their_own_stops(tmp_path):
+    write(tmp_path, 'project/z.jsonl', [stop('first')])
+    write(tmp_path, 'project/a.jsonl', [stop('first'), stop('new')])
+    live = json.loads(run(tmp_path, '--json').stdout)['weeks'][1]['other']
+    assert live['sessions'] == live['stops'] == 2
+
+
+def test_text_blocks_start_a_new_turn(tmp_path):
+    write(
+        tmp_path,
+        'project/chat.jsonl',
+        [
+            stop('a', 'Your reply offers a routine step'),
+            message('user', [{'type': 'text', 'text': 'new request'}]),
+            message('assistant', [{'type': 'text', 'text': 'answer'}]),
+            stop('b'),
+        ],
+    )
+    live = json.loads(run(tmp_path, '--json').stdout)['weeks'][1]['other']
+    assert live['prompts'] == 1
+    assert live['text_only'] == 0
+
+
+def test_malformed_records_and_ambiguous_verdict(tmp_path):
+    write(
+        tmp_path,
+        'project/judge.jsonl',
+        [
+            dict(type='attachment', attachment='secret', timestamp=START),
+            stop(['bad']),
+            dict(stop('invalid'), hookErrors=4),
+            message('user', 'You judge whether evidence proves a change works.'),
+            message('assistant', [{'type': 'text', 'text': 'PASS - success'}]),
+            stop('judge'),
+        ],
+    )
+    result = run(tmp_path, '--json')
+    assert result.returncode == 0
+    report = json.loads(result.stdout)
+    assert report['weeks'][1]['judges']['unknown'] == 1
+    assert report['skipped']['malformed'] == 3
+
+
+def test_retry_belongs_to_the_week_that_blocked_it(tmp_path):
+    write(
+        tmp_path,
+        'project/chat.jsonl',
+        [
+            stop(
+                'previous',
+                'Your reply offers a routine step',
+                timestamp='2026-12-13T18:29:59Z',
+            ),
+            message('assistant', [{'type': 'text', 'text': 'rewritten'}]),
+            stop('next'),
+        ],
+    )
+    previous, current = json.loads(run(tmp_path, '--json').stdout)['weeks']
+    assert previous['other']['text_only'] == 1
+    assert current['other']['text_only'] == 0

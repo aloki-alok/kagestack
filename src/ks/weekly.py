@@ -1,9 +1,10 @@
 import json
-import re
 import sys
 from collections import Counter
 from datetime import date, datetime, timedelta
 from pathlib import Path
+
+from ks.proof import verdict_label
 
 WEEK = timedelta(days=7)
 REASONS = {
@@ -45,8 +46,21 @@ def events(path, quality):
             except ValueError:
                 quality['malformed'] += 1
                 continue
-            if isinstance(event, dict):
-                yield event
+            if not isinstance(event, dict) or not valid(event):
+                quality['malformed'] += 1
+                continue
+            yield event
+
+
+def valid(event):
+    return (
+        isinstance(event.get('uuid', ''), str)
+        and isinstance(event.get('hookErrors', []), list)
+        and (
+            event.get('type') != 'attachment'
+            or isinstance(event.get('attachment'), dict)
+        )
+    )
 
 
 def source(content):
@@ -62,38 +76,38 @@ def source(content):
 def record(event, content, counts, pending):
     kind = event['type']
     if kind == 'system' and event.get('subtype') == 'stop_hook_summary':
+        if pending is not None:
+            pending['text_only'] += pending.pop('reply', 0)
         blocked = counts['blocked']
         count_stop(counts, event.get('hookErrors') or [])
-        return counts['blocked'] > blocked
+        counts.pop('reply', None)
+        return counts if counts['blocked'] > blocked else None
     if kind == 'system' and event.get('subtype') == 'compact_boundary':
         counts['compactions'] += 1
     if kind == 'attachment':
         item = event.get('attachment') or {}
-        if item.get(
-            'type'
-        ) == 'hook_success' and 'This session has been compacted' in str(
-            item.get('stdout')
+        output = str(item.get('stdout'))
+        if (
+            item.get('type') == 'hook_success'
+            and 'This session has been compacted' in output
         ):
             counts['reminders'] += 1
-    if kind == 'user' and isinstance(content, str):
-        if not event.get('isMeta') and source(content):
-            counts['prompts'] += 1
-        return False
     for block in content if isinstance(content, list) else []:
         if not isinstance(block, dict):
             continue
         name = block.get('type')
         if kind == 'assistant' and name == 'tool_use':
             counts['tools'] += 1
-            pending = False
+            pending = None
         if kind == 'user' and name == 'tool_result':
             counts['results'] += 1
             counts['errors'] += bool(block.get('is_error'))
             if block.get('is_error'):
                 count_denials(counts, str(block.get('content')))
         if kind == 'assistant' and name == 'text':
-            counts['reply'] = 1
-            counts['verdict'] = verdict(str(block.get('text')))
+            if pending is not None:
+                pending['reply'] = 1
+            counts['verdict'] = verdict_label(str(block.get('text'))).lower()
     return pending
 
 
@@ -104,26 +118,28 @@ def count_denials(counts, error):
         counts['token_denials'] += "hook error: Kage's token files" in error
 
 
-def verdict(text):
-    match = re.search(r'^[ *_`]*(PASS|FAIL)\b', text, re.I | re.M)
-    return match[1].lower() if match else 'unknown'
+def prompt(event, content):
+    if event['type'] != 'user' or event.get('isMeta'):
+        return ''
+    if isinstance(content, str):
+        return content
+    for block in content if isinstance(content, list) else []:
+        if isinstance(block, dict) and block.get('type') == 'text':
+            return str(block.get('text', ''))
+    return ''
 
 
 def session(path, monday, weeks, seen, quality):
     group = None
     totals = [Counter(), Counter()]
-    pending = [False, False]
+    pending = None
     for event in events(path, quality):
         if event.get('type') not in ('system', 'user', 'assistant', 'attachment'):
             continue
         message = event.get('message')
         content = message.get('content') if isinstance(message, dict) else None
-        if (
-            event['type'] == 'user'
-            and isinstance(content, str)
-            and not event.get('isMeta')
-        ):
-            group = group or source(content)
+        request = prompt(event, content)
+        group = group or source(request)
         try:
             day = datetime.fromisoformat(event['timestamp']).astimezone().date()
         except (KeyError, ValueError, TypeError, OverflowError):
@@ -136,11 +152,11 @@ def session(path, monday, weeks, seen, quality):
         if uid:
             seen.add(uid)
         counts = totals[index]
-        if pending[index] and event.get('subtype') == 'stop_hook_summary':
-            counts['text_only'] += counts['reply']
-        if event.get('subtype') == 'stop_hook_summary':
-            counts['reply'] = 0
-        pending[index] = record(event, content, counts, pending[index])
+        if request:
+            pending = None
+            if source(request):
+                counts['prompts'] += 1
+        pending = record(event, content, counts, pending)
     for week, counts in zip(weeks, totals, strict=True):
         decision = counts.pop('verdict', 'unknown')
         counts.pop('reply', None)
@@ -155,6 +171,11 @@ def session(path, monday, weeks, seen, quality):
             )
             counts['sessions'] += 1
             week[target].update(counts)
+
+
+def creation_order(path):
+    info = path.stat()
+    return getattr(info, 'st_birthtime', info.st_mtime), info.st_size, path
 
 
 def collect(root, monday):
@@ -179,7 +200,7 @@ def collect(root, monday):
     ]
     seen = set()
     quality = Counter()
-    for path in sorted(root.glob('*/*.jsonl')):
+    for path in sorted(root.glob('*/*.jsonl'), key=creation_order):
         session(path, monday, weeks, seen, quality)
     return dict(weeks=weeks, skipped=quality)
 
@@ -233,7 +254,8 @@ def report(data):
         ]
     )
     if data['skipped']:
-        lines.append(f'Skipped across scanned files: {dict(data["skipped"])}')
+        lines.append('Skipped records across all scanned files')
+        lines.extend(f'  {key}  {n}' for key, n in data['skipped'].items())
     return '\n'.join(lines)
 
 

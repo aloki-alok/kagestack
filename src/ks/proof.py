@@ -135,9 +135,13 @@ def clip(output):
     )
 
 
-def passed(verdict):
+def verdict_label(verdict):
     lines = (VERDICT.match(line.strip(' *_`').upper()) for line in verdict.splitlines())
-    return next((m.group(1) for m in lines if m), '') == 'PASS'
+    return next((m.group(1) for m in lines if m), 'UNKNOWN')
+
+
+def passed(verdict):
+    return verdict_label(verdict) == 'PASS'
 
 
 def proof(args):
