@@ -1,5 +1,6 @@
 import json
 import re
+import shlex
 import subprocess
 import sys
 import tomllib
@@ -90,18 +91,42 @@ def test_compaction_start_runs_the_handoff_script():
     assert (ROOT / 'hooks/handoff.py').is_file()
 
 
-def test_stop_hooks_run_the_review_proof_and_decide_scripts():
+def test_stop_hooks_preserve_a_question_required_by_the_user(tmp_path):
+    hooks = json.loads((ROOT / 'hooks/hooks.json').read_text())['hooks']
+    transcript = tmp_path / 'session.jsonl'
+    request = {'role': 'user', 'content': 'Wait for my signal before the rehearsal.'}
+    transcript.write_text(json.dumps({'type': 'user', 'message': request}) + '\n')
+    event = {
+        'session_id': 'rehearsal',
+        'transcript_path': str(transcript),
+        'cwd': str(tmp_path),
+        'stop_hook_active': False,
+        'hook_event_name': 'Stop',
+        'last_assistant_message': 'You asked me to wait for a signal.\n\nShould I run the rehearsal now?',
+    }
+    for hook in hooks['Stop'][0]['hooks']:
+        command = hook['command'].replace('${CLAUDE_PLUGIN_ROOT}', str(ROOT))
+        result = subprocess.run(
+            shlex.split(command),
+            input=json.dumps(event),
+            capture_output=True,
+            cwd=tmp_path,
+            text=True,
+            check=True,
+        )
+        assert result.stdout == ''
+
+
+def test_only_review_and_proof_gate_the_end_of_a_turn():
     hooks = json.loads((ROOT / 'hooks/hooks.json').read_text())['hooks']
 
     commands = [hook['command'] for hook in hooks['Stop'][0]['hooks']]
     assert commands == [
         'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/review.py"',
         'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/proof.py"',
-        'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/decide.py"',
     ]
     assert (ROOT / 'hooks/review.py').is_file()
     assert (ROOT / 'hooks/proof.py').is_file()
-    assert (ROOT / 'hooks/decide.py').is_file()
 
 
 def door_lines():

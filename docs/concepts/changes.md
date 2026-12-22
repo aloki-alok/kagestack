@@ -21,12 +21,21 @@ flowchart TD
   S --> T["Dec 11: ks proof finds the verdict past a greeting"]
   T --> U["Dec 14: ks check sends back new lint warnings"]
   U --> V["Dec 22: fewer interruptions and proof tied to the checkout"]
-  V --> W["Dec 22: ks weekly compares hook activity across two weeks"]:::check
+  V --> W["Dec 22: ks weekly compares hook activity across two weeks"]
+  W --> X["Dec 22: agents check authority before acting"]:::check
 ```
 
 # Changes, release by release
 
 kagestack changes almost every day, and I kept losing track of why. So each release here says what you or an agent saw before it, what changed, why, and the test behind it. The ideas that tied in a blind test are here too, marked as not shipped, because a failed idea is still worth remembering.
+
+## 0.50.0 · Dec 22 · Let requested confirmations through
+
+A user asked the agent to wait for a signal. When the agent asked “Should I run the rehearsal now?”, the old hook sent it back because the sentence looked like a routine offer. In a controlled replay, Claude returned the same question in two turns with the filter and one without it.
+
+Sessions and workers now check scope, authority, consequences and evidence before acting. If a step needs approval, they can continue independent work. The question filter and `KS_DECIDE` are gone. Review and proof checks still run.
+
+The instructions guide judgment. They cannot guarantee a correct decision. A lower Decide count in historical reports reflects removal of the hook. It says nothing about how often the agent now asks for help.
 
 ## 0.49.0 · Dec 22 · See what happens after a hook intervenes
 

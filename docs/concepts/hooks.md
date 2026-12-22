@@ -3,7 +3,7 @@ sequenceDiagram
   participant S as Session
   participant K as kagestack
   S->>K: starts
-  K-->>S: playbook map, "decide, don't ask", and how to report
+  K-->>S: playbook map, decision rules and how to report
   S->>K: gets a message from you
   K-->>S: stops it if it holds an API key
   S->>K: starts a subagent
@@ -13,7 +13,7 @@ sequenceDiagram
   S->>K: edits a file
   K-->>S: sends back a new comment, skipped test or long function
   S->>K: ends a turn
-  K-->>S: review new commits, and decide instead of asking
+  K-->>S: check review and proof for new commits
   S->>K: resumes after its third compaction
   K-->>S: finish the step, then hand off
 ```
@@ -24,7 +24,9 @@ These hooks run inside every Claude Code session that has kagestack installed, k
 
 ## When a session starts
 
-The agent reads the map from kinds of task to playbooks, so it picks up the right one without being asked. The same note tells it to decide instead of asking you, because a pile of "should I go ahead?" questions is pretty much the opposite of help. It asks only before a deploy, a production write, money, a migration, a delete it can't undo, or a message to people. Before a production write it names the exact account or environment, so you can check it is the one you meant.
+The agent gets a map of tasks to playbooks and the same decision rules as its workers. It checks the request, the target and what would happen if the choice were wrong. It can make authorized, reversible choices and verify the result. If it needs permission or a fact only you have, it keeps working on the independent parts.
+
+For example, you can ask the agent to prepare a draft while reserving publication for yourself. The agent can check the draft without asking again. Publication still needs your approval. Keep access controls in place because these instructions guide the agent and cannot enforce permissions.
 
 The note also says how to talk to you. A report on a change starts with what you'll see before and after, or says nothing changes for you. A money check comes as one table that adds up, each row with its source. And before the agent jumps to an unrelated task, it saves where the current one stands, so a compaction loses nothing.
 
@@ -46,7 +48,7 @@ An edit that adds a code comment, skips a test, or grows a function past 60 line
 
 ## When a turn ends
 
-If the turn made commits that nobody reviewed, the agent starts a fresh reviewer before it may finish. See [How work gets reviewed](review.md). If the reply ends by asking you something it could decide, it is sent back to decide and list its calls. A question before production, money or a migration goes straight to you.
+The review and proof hooks check new commits. See [How work gets reviewed](review.md). The old question filter is retired. Historical Decide counts still appear in `ks weekly`. A zero there cannot tell you how often the agent asked a question.
 
 ## After the third compaction
 
