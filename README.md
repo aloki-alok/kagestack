@@ -101,6 +101,14 @@ an agent that can run a command after each edit gets the check sooner, on the fi
 
 `kagestack:clear-comments` hands the comments in the code you changed to a reviewer agent that didn't write them. each comment gets a verdict: delete it, change the code so it says the same thing (or open an issue when that change is too big), move a real decision into an ADR, turn its rule into a test, or keep it with proof (a license, docs for an outside caller, a vendor quirk). `ks check --all` counts the comments and lines first, so you know the size of the job.
 
+## ks weekly
+
+`ks weekly` compares the last two complete Monday to Sunday weeks in local time. It reads top-level Claude Code transcripts under `~/.claude/projects` and prints aggregate counts. Use `ks weekly --week 2026-12-14` to select the later Monday. Add `--json` for a script.
+
+Each stop counts once even if several hooks sent the reply back. A text-only retry means Claude replied again before another tool call or prompt. A rewrite can still help. Proof counts describe judge runs, and one task can have several.
+
+The report recognizes Kage channels and proof judges by their opening prompts. It counts a copied event UUID once, preferring the oldest file by creation time where available and modification time elsewhere. It lists skipped records across the whole scan. Sessions outside macOS temporary projects that have no recognizable channel or judge prompt appear under other Claude sessions.
+
 ## ks stuck
 
 `ks stuck` lists your open pull requests that can't move and your open sprints, and says who moves each one next.

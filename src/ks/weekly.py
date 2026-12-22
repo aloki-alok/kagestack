@@ -1,0 +1,283 @@
+import json
+import sys
+from collections import Counter
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+from ks.proof import verdict_label
+
+WEEK = timedelta(days=7)
+REASONS = {
+    'decide': 'Your reply ends with a question',
+    'offer': 'Your reply offers a routine step',
+    'proof': 'has no proof',
+    'pending': 'Proof is running for',
+    'review': 'KS_REVIEW=0',
+}
+
+
+def add_arguments(command):
+    command.add_argument(
+        '--week', type=date.fromisoformat, help='local Monday YYYY-MM-DD'
+    )
+    command.add_argument(
+        '--json', action='store_true', help='print aggregate counts as JSON'
+    )
+
+
+def count_stop(counts, errors):
+    counts['stops'] += 1
+    reasons = {
+        key
+        for key, marker in REASONS.items()
+        if any(marker in error for error in errors if isinstance(error, str))
+    }
+    counts['blocked'] += bool(reasons)
+    counts['decide'] += bool(reasons & {'decide', 'offer'})
+    counts['proof'] += bool(reasons & {'proof', 'pending'})
+    counts['review'] += 'review' in reasons
+
+
+def events(path, quality):
+    with path.open('rb') as stream:
+        for line in stream:
+            try:
+                event = json.loads(line)
+            except ValueError:
+                quality['malformed'] += 1
+                continue
+            if not isinstance(event, dict) or not valid(event):
+                quality['malformed'] += 1
+                continue
+            yield event
+
+
+def valid(event):
+    return (
+        isinstance(event.get('uuid', ''), str)
+        and isinstance(event.get('hookErrors', []), list)
+        and (
+            event.get('type') != 'attachment'
+            or isinstance(event.get('attachment'), dict)
+        )
+    )
+
+
+def source(content):
+    if content.startswith('You judge whether evidence proves'):
+        return 'judges'
+    if content.startswith('<channel source="kage"'):
+        return 'channel'
+    if content and not content.startswith(('<', 'This session is being continued')):
+        return 'other'
+    return None
+
+
+def record(event, content, counts, pending):
+    kind = event['type']
+    if kind == 'system' and event.get('subtype') == 'stop_hook_summary':
+        if pending is not None:
+            pending['text_only'] += pending.pop('reply', 0)
+        blocked = counts['blocked']
+        count_stop(counts, event.get('hookErrors') or [])
+        counts.pop('reply', None)
+        return counts if counts['blocked'] > blocked else None
+    if kind == 'system' and event.get('subtype') == 'compact_boundary':
+        counts['compactions'] += 1
+    if kind == 'attachment':
+        item = event.get('attachment') or {}
+        output = str(item.get('stdout'))
+        if (
+            item.get('type') == 'hook_success'
+            and 'This session has been compacted' in output
+        ):
+            counts['reminders'] += 1
+    for block in content if isinstance(content, list) else []:
+        if not isinstance(block, dict):
+            continue
+        name = block.get('type')
+        if kind == 'assistant' and name == 'tool_use':
+            counts['tools'] += 1
+            pending = None
+        if kind == 'user' and name == 'tool_result':
+            counts['results'] += 1
+            counts['errors'] += bool(block.get('is_error'))
+            if block.get('is_error'):
+                count_denials(counts, str(block.get('content')))
+        if kind == 'assistant' and name == 'text':
+            if pending is not None:
+                pending['reply'] = 1
+            counts['verdict'] = verdict_label(str(block.get('text'))).lower()
+    return pending
+
+
+def count_denials(counts, error):
+    if error.startswith('PreToolUse:'):
+        counts['pre_tool_errors'] += 1
+        counts['wait_denials'] += 'hook error: This command waits' in error
+        counts['token_denials'] += "hook error: Kage's token files" in error
+
+
+def prompt(event, content):
+    if event['type'] != 'user' or event.get('isMeta'):
+        return ''
+    if isinstance(content, str):
+        return content
+    for block in content if isinstance(content, list) else []:
+        if isinstance(block, dict) and block.get('type') == 'text':
+            return str(block.get('text', ''))
+    return ''
+
+
+def session(path, monday, weeks, seen, quality):
+    group = None
+    totals = [Counter(), Counter()]
+    pending = None
+    for event in events(path, quality):
+        if event.get('type') not in ('system', 'user', 'assistant', 'attachment'):
+            continue
+        message = event.get('message')
+        content = message.get('content') if isinstance(message, dict) else None
+        request = prompt(event, content)
+        group = group or source(request)
+        try:
+            day = datetime.fromisoformat(event['timestamp']).astimezone().date()
+        except (KeyError, ValueError, TypeError, OverflowError):
+            quality['undated'] += 1
+            continue
+        index = (day - monday).days // 7 + 1
+        if index > 1 and pending is not None:
+            following = Counter()
+            pending = None if request else record(event, content, following, pending)
+            if pending is following:
+                pending = None
+            continue
+        uid = event.get('uuid')
+        if index not in (0, 1) or (uid and uid in seen):
+            continue
+        if uid:
+            seen.add(uid)
+        counts = totals[index]
+        if request:
+            pending = None
+            if source(request):
+                counts['prompts'] += 1
+        pending = record(event, content, counts, pending)
+    for week, counts in zip(weeks, totals, strict=True):
+        decision = counts.pop('verdict', 'unknown')
+        counts.pop('reply', None)
+        if group == 'judges':
+            if counts['stops']:
+                week['judges'][decision] += 1
+        elif counts:
+            target = (
+                'scratch'
+                if path.parent.name.startswith('-private-tmp-')
+                else group or 'other'
+            )
+            counts['sessions'] += 1
+            week[target].update(counts)
+
+
+def creation_order(path):
+    info = path.stat()
+    return getattr(info, 'st_birthtime', info.st_mtime), info.st_size, path
+
+
+def collect(root, monday):
+    empty = Counter(
+        dict.fromkeys(
+            (
+                'sessions stops blocked decide proof review text_only tools results errors '
+                'pre_tool_errors wait_denials token_denials compactions reminders prompts'
+            ).split(),
+            0,
+        )
+    )
+    weeks = [
+        dict(
+            start=start.isoformat(),
+            other=empty.copy(),
+            channel=empty.copy(),
+            scratch=empty.copy(),
+            judges=Counter({'pass': 0, 'fail': 0, 'unknown': 0}),
+        )
+        for start in (monday - WEEK, monday)
+    ]
+    seen = set()
+    quality = Counter()
+    for path in sorted(root.glob('*/*.jsonl'), key=creation_order):
+        session(path, monday, weeks, seen, quality)
+    return dict(weeks=weeks, skipped=quality)
+
+
+def rate(part, total):
+    return f'{part}/{total} ({part / total:.1%})' if total else 'no data'
+
+
+def summary(counts):
+    return [
+        ('Sessions', counts['sessions']),
+        ('Stops sent back', rate(counts['blocked'], counts['stops'])),
+        (
+            'Decide / proof / review',
+            ' / '.join(str(counts[k]) for k in ('decide', 'proof', 'review')),
+        ),
+        ('Text-only retries', counts['text_only']),
+        ('Tool calls', counts['tools']),
+        ('Errors in tool results', rate(counts['errors'], counts['results'])),
+        (
+            'Wait / token denials',
+            f'{counts["wait_denials"]} / {counts["token_denials"]}',
+        ),
+        ('Compactions', counts['compactions']),
+        ('Handoff reminders', counts['reminders']),
+    ]
+
+
+def report(data):
+    weeks = data['weeks']
+    lines = ['Kagestack weekly    Local weeks starting Monday']
+    for label, key in [
+        ('Claude outside Kage channels', 'other'),
+        ('Kage channels', 'channel'),
+    ]:
+        lines.append(f'\n{label:<30}{weeks[0]["start"]:>22}{weeks[1]["start"]:>22}')
+        first, second = [summary(w[key]) for w in weeks]
+        for (name, a), (_, b) in zip(first, second, strict=True):
+            lines.append(f'{name:<30}{a:>22}{b:>22}')
+    lines.append('\nIndependent proof judges')
+    for key in ('pass', 'fail', 'unknown'):
+        a, b = [week['judges'][key] for week in weeks]
+        lines.append(f'{key.upper():<30}{a:>22}{b:>22}')
+    lines.extend(
+        [
+            '',
+            'A stop can trigger several hooks. Each stop counts once in the rate.',
+            'Text-only retries reached another stop without a tool or new prompt.',
+            'Judge verdicts count evaluations. A task can have several evaluations.',
+            'Excludes subagents and macOS temporary projects from live counts.',
+        ]
+    )
+    if data['skipped']:
+        lines.append('Skipped records across all scanned files')
+        lines.extend(f'  {key}  {n}' for key, n in data['skipped'].items())
+    return '\n'.join(lines)
+
+
+def weekly(args):
+    today = date.today()
+    monday = args.week or today - timedelta(days=today.weekday()) - WEEK
+    root = Path.home() / '.claude/projects'
+    if not root.is_dir() or monday.weekday():
+        print(
+            'ks: need a local Monday and a Claude projects directory', file=sys.stderr
+        )
+        return 2
+    try:
+        data = collect(root, monday)
+    except OSError:
+        print('ks: cannot read all local transcripts', file=sys.stderr)
+        return 2
+    print(json.dumps(data, indent=2) if args.json else report(data))
+    return 0

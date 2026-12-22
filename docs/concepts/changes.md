@@ -20,12 +20,19 @@ flowchart TD
   R --> S["Dec 9: files ks setup writes pass ks check"]
   S --> T["Dec 11: ks proof finds the verdict past a greeting"]
   T --> U["Dec 14: ks check sends back new lint warnings"]
-  U --> V["Dec 22: fewer interruptions and proof tied to the checkout"]:::check
+  U --> V["Dec 22: fewer interruptions and proof tied to the checkout"]
+  V --> W["Dec 22: ks weekly compares hook activity across two weeks"]:::check
 ```
 
 # Changes, release by release
 
 kagestack changes almost every day, and I kept losing track of why. So each release here says what you or an agent saw before it, what changed, why, and the test behind it. The ideas that tied in a blind test are here too, marked as not shipped, because a failed idea is still worth remembering.
+
+## 0.49.0 · Dec 22 · See what happens after a hook intervenes
+
+A stop can trigger several hooks. Counting every reason as a separate interruption made busy sessions look worse. `ks weekly` counts the stop once and shows each reason separately.
+
+Run `ks weekly` to compare the last two complete weeks on this machine. It shows how often Claude replied again without calling a tool, alongside tool errors, handoff reminders and independent proof verdicts. The command reads local transcripts and prints only dates, labels and counts. It makes no changes to the hooks.
 
 ## 0.48.1 · Dec 22 · Fewer interruptions during long tasks
 
