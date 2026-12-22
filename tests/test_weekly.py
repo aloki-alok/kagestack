@@ -62,3 +62,49 @@ def test_two_local_weeks_count_each_blocked_stop_once(tmp_path):
     assert current['other']['stops'] == 2
     assert current['other']['blocked'] == 1
     assert current['other']['decide'] == current['other']['proof'] == 1
+
+
+def test_judges_and_channel_sessions_are_separate(tmp_path):
+    write(
+        tmp_path,
+        'project/judge.jsonl',
+        [
+            message('user', 'You judge whether evidence proves that a change works.'),
+            message('assistant', [{'type': 'text', 'text': 'FAIL\nsecret'}]),
+            stop('judge'),
+        ],
+    )
+    write(
+        tmp_path,
+        'project/channel.jsonl',
+        [
+            message('user', '<channel source="kage" secret>'),
+            stop('first', 'Your reply offers a routine step.'),
+            message('assistant', [{'type': 'text', 'text': 'secret'}]),
+            stop('second', 'Proof is running for secret'),
+            message('assistant', [{'type': 'tool_use', 'name': 'Bash'}]),
+            message('user', [{'type': 'tool_result', 'is_error': True}]),
+            dict(type='system', subtype='compact_boundary', timestamp=START),
+            dict(
+                type='attachment',
+                timestamp=START,
+                attachment={
+                    'type': 'hook_success',
+                    'stdout': 'This session has been compacted 3 times',
+                },
+            ),
+        ],
+    )
+    write(tmp_path, '-private-tmp-task/scratch.jsonl', [stop('scratch')])
+    result = run(tmp_path, '--json')
+    week = json.loads(result.stdout)['weeks'][1]
+    assert week['judges']['fail'] == 1
+    assert week['scratch']['stops'] == 1
+    assert week['other']['stops'] == 0
+    channel = week['channel']
+    assert channel['stops'] == channel['blocked'] == 2
+    assert channel['decide'] == channel['proof'] == 1
+    assert channel['text_only'] == 1
+    assert channel['tools'] == channel['errors'] == 1
+    assert channel['compactions'] == channel['reminders'] == 1
+    assert 'secret' not in result.stdout

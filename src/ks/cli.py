@@ -81,7 +81,9 @@ def add_commands(command):
         'write the playbooks to .agents/skills for codex and opencode',
     ).add_argument('--check', action='store_true', help='fail if they are stale')
     add_stuck_arguments(command('stuck', stuck, STUCK_SUMMARY))
-    add_weekly_arguments(command('weekly', weekly, 'compare two weeks of local Claude sessions'))
+    add_weekly_arguments(
+        command('weekly', weekly, 'compare two weeks of local Claude sessions')
+    )
     add_pr_watch_arguments(command('pr-watch', pr_watch, PR_WATCH_SUMMARY))
     add_proof_arguments(command('proof', proof, PROOF_SUMMARY))
     add_reviewed_arguments(command('reviewed', reviewed, REVIEWED_SUMMARY))
