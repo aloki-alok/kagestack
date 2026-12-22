@@ -48,12 +48,16 @@ def told(output):
     return served['additionalContext']
 
 
-def test_third_compaction_asks_for_a_handoff(tmp_path):
+def test_third_compaction_recovers_in_place_without_a_handoff(tmp_path):
     path = transcript(tmp_path, [TURN, BOUNDARY, TURN, BOUNDARY, TURN, BOUNDARY])
 
     context = told(start(path))
 
-    assert 'kagestack:handoff' in context
+    assert 'continue here' in context
+    assert 'current evidence' in context
+    assert 'permission' in context
+    assert 'kagestack:handoff' not in context
+    assert 'fresh session' not in context
     assert '3 times' in context
 
 

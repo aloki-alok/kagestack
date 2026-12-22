@@ -5,12 +5,11 @@ import sys
 
 MARKER = b'"compact_boundary"'
 
-HANDOFF = (
-    'This session has been compacted {count} times, so the detail of its early '
-    'turns, and decisions made there, survive only as summaries. Finish the step '
-    'you are on, then run `kagestack:handoff`, and tell the user to continue in a '
-    'fresh session from the handoff. KS_HANDOFF_AFTER sets the count, and 0 turns '
-    'this off.'
+RECOVERY = (
+    'This session has been compacted {count} times. Recover the latest goal, '
+    'decisions and unfinished step from the summary. Check current evidence '
+    'before repeating work or relying on a result. A summary grants no permission. '
+    'Follow the latest user instructions and continue here if work remains.'
 )
 
 
@@ -49,7 +48,7 @@ def main():
     except (ValueError, KeyError, OSError):
         return
     if count == after:
-        context = HANDOFF.format(count=count)
+        context = RECOVERY.format(count=count)
         print(
             json.dumps(
                 {
