@@ -36,6 +36,8 @@ kagestack changes almost every day, and I kept losing track of why. So each rele
 
 ## 0.54.1 · Dec 23 · Keep review comments visible across conflicts
 
+[Replay the two watcher tests](https://aloki-alok.github.io/kagestack/loop.html) to compare the old and new behavior.
+
 When a conflict took priority, `ks pr-watch` used to remember comments it never showed. Two watchers could also report the same comment. Watchers using the same local cache now coordinate delivery. After the conflict clears, the next watch can report an unseen comment that remains open. A new reply still gets through.
 
 Run `python -m pytest -q tests/test_pr_watch.py` to exercise the watcher against a simulated GitHub service.
