@@ -45,11 +45,10 @@ def events(path, quality):
             try:
                 event = json.loads(line)
             except ValueError:
-                quality['malformed'] += 1
-                continue
+                event = None
             if not isinstance(event, dict) or not valid(event):
                 quality['malformed'] += 1
-                continue
+                event = None
             yield event
 
 
@@ -76,7 +75,7 @@ def source(content):
 
 def hook_group(event):
     infos = event.get('hookInfos')
-    if not isinstance(infos, list):
+    if not isinstance(infos, list) or event.get('hookCount', len(infos)) != len(infos):
         return None
     scripts = set()
     for info in infos:
@@ -182,6 +181,9 @@ def session(path, monday, weeks, seen, quality):
     totals = [Counter(), Counter()]
     turn = Turn()
     for event in events(path, quality):
+        if event is None:
+            turn = Turn()
+            continue
         if event.get('type') not in ('system', 'user', 'assistant', 'attachment'):
             continue
         message = event.get('message')
@@ -192,6 +194,7 @@ def session(path, monday, weeks, seen, quality):
             day = datetime.fromisoformat(event['timestamp']).astimezone().date()
         except (KeyError, ValueError, TypeError, OverflowError):
             quality['undated'] += 1
+            turn = Turn()
             continue
         index = (day - monday).days // 7 + 1
         uid = event.get('uuid')

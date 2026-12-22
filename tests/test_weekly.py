@@ -319,3 +319,39 @@ def test_mixed_stop_hooks_are_measured_from_the_event(tmp_path):
     assert live['with_decide_replies'] == live['with_decide_questions'] == 1
     assert live['without_decide_replies'] == 1
     assert live['without_decide_questions'] == 0
+
+
+def test_incomplete_hook_lists_do_not_establish_absence(tmp_path):
+    infos = [
+        {'command': f'python3 "${{CLAUDE_PLUGIN_ROOT}}/hooks/{hook}.py"'}
+        for hook in ('review', 'proof')
+    ]
+    write(
+        tmp_path,
+        'project/chat.jsonl',
+        [
+            reply('Ready?'),
+            dict(stop('a'), hookCount=3, hookInfos=infos),
+        ],
+    )
+    live = json.loads(run(tmp_path, '--json').stdout)['weeks'][1]['other']
+    assert live['replies'] == 1
+    assert live['known_stops'] == live['without_decide_replies'] == 0
+
+
+def test_skipped_events_do_not_carry_a_question_into_an_empty_stop(tmp_path):
+    write(
+        tmp_path,
+        'project/chat.jsonl',
+        [
+            reply('First?'),
+            dict(stop('bad'), hookErrors=4),
+            stop('empty'),
+            reply('Second?'),
+            stop('no-date', timestamp=None),
+            stop('empty2'),
+        ],
+    )
+    live = json.loads(run(tmp_path, '--json').stdout)['weeks'][1]['other']
+    assert live['stops'] == 2
+    assert live['replies'] == live['question_endings'] == 0
