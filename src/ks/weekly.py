@@ -76,6 +76,8 @@ def record(event, content, counts, pending):
         ):
             counts['reminders'] += 1
     if kind == 'user' and isinstance(content, str):
+        if not event.get('isMeta') and source(content):
+            counts['prompts'] += 1
         return False
     for block in content if isinstance(content, list) else []:
         if not isinstance(block, dict):
@@ -87,10 +89,19 @@ def record(event, content, counts, pending):
         if kind == 'user' and name == 'tool_result':
             counts['results'] += 1
             counts['errors'] += bool(block.get('is_error'))
+            if block.get('is_error'):
+                count_denials(counts, str(block.get('content')))
         if kind == 'assistant' and name == 'text':
             counts['reply'] = 1
             counts['verdict'] = verdict(str(block.get('text')))
     return pending
+
+
+def count_denials(counts, error):
+    if error.startswith('PreToolUse:'):
+        counts['pre_tool_errors'] += 1
+        counts['wait_denials'] += 'hook error: This command waits' in error
+        counts['token_denials'] += "hook error: Kage's token files" in error
 
 
 def verdict(text):
@@ -147,13 +158,22 @@ def session(path, monday, weeks, seen, quality):
 
 
 def collect(root, monday):
+    empty = Counter(
+        dict.fromkeys(
+            (
+                'sessions stops blocked decide proof review text_only tools results errors '
+                'pre_tool_errors wait_denials token_denials compactions reminders prompts'
+            ).split(),
+            0,
+        )
+    )
     weeks = [
         dict(
             start=start.isoformat(),
-            other=Counter(stops=0),
-            channel=Counter(stops=0),
-            scratch=Counter(),
-            judges=Counter(),
+            other=empty.copy(),
+            channel=empty.copy(),
+            scratch=empty.copy(),
+            judges=Counter({'pass': 0, 'fail': 0, 'unknown': 0}),
         )
         for start in (monday - WEEK, monday)
     ]
@@ -162,6 +182,59 @@ def collect(root, monday):
     for path in sorted(root.glob('*/*.jsonl')):
         session(path, monday, weeks, seen, quality)
     return dict(weeks=weeks, skipped=quality)
+
+
+def rate(part, total):
+    return f'{part}/{total} ({part / total:.1%})' if total else 'no data'
+
+
+def summary(counts):
+    return [
+        ('Sessions', counts['sessions']),
+        ('Stops sent back', rate(counts['blocked'], counts['stops'])),
+        (
+            'Decide / proof / review',
+            ' / '.join(str(counts[k]) for k in ('decide', 'proof', 'review')),
+        ),
+        ('Text-only retries', counts['text_only']),
+        ('Tool calls', counts['tools']),
+        ('Errors in tool results', rate(counts['errors'], counts['results'])),
+        (
+            'Wait / token denials',
+            f'{counts["wait_denials"]} / {counts["token_denials"]}',
+        ),
+        ('Compactions', counts['compactions']),
+        ('Handoff reminders', counts['reminders']),
+    ]
+
+
+def report(data):
+    weeks = data['weeks']
+    lines = ['Kagestack weekly    Local weeks starting Monday']
+    for label, key in [
+        ('Claude outside Kage channels', 'other'),
+        ('Kage channels', 'channel'),
+    ]:
+        lines.append(f'\n{label:<30}{weeks[0]["start"]:>22}{weeks[1]["start"]:>22}')
+        first, second = [summary(w[key]) for w in weeks]
+        for (name, a), (_, b) in zip(first, second, strict=True):
+            lines.append(f'{name:<30}{a:>22}{b:>22}')
+    lines.append('\nIndependent proof judges')
+    for key in ('pass', 'fail', 'unknown'):
+        a, b = [week['judges'][key] for week in weeks]
+        lines.append(f'{key.upper():<30}{a:>22}{b:>22}')
+    lines.extend(
+        [
+            '',
+            'A stop can trigger several hooks. Each stop counts once in the rate.',
+            'Text-only retries reached another stop without a tool or new prompt.',
+            'Judge verdicts count evaluations. A task can have several evaluations.',
+            'Excludes subagents and macOS temporary projects from live counts.',
+        ]
+    )
+    if data['skipped']:
+        lines.append(f'Skipped across scanned files: {dict(data["skipped"])}')
+    return '\n'.join(lines)
 
 
 def weekly(args):
@@ -173,5 +246,10 @@ def weekly(args):
             'ks: need a local Monday and a Claude projects directory', file=sys.stderr
         )
         return 2
-    print(json.dumps(collect(root, monday), indent=2))
+    try:
+        data = collect(root, monday)
+    except OSError:
+        print('ks: cannot read all local transcripts', file=sys.stderr)
+        return 2
+    print(json.dumps(data, indent=2) if args.json else report(data))
     return 0

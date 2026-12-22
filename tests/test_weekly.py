@@ -64,6 +64,48 @@ def test_two_local_weeks_count_each_blocked_stop_once(tmp_path):
     assert current['other']['decide'] == current['other']['proof'] == 1
 
 
+def test_weekly_summary_reports_failures_without_echoing_private_text(tmp_path):
+    path = write(
+        tmp_path,
+        'project/private.jsonl',
+        [
+            message('user', 'private prompt'),
+            stop('a', 'Your reply ends with a question'),
+            message('assistant', [{'type': 'tool_use', 'name': 'private tool'}]),
+            message(
+                'user',
+                [
+                    {
+                        'type': 'tool_result',
+                        'is_error': True,
+                        'content': 'PreToolUse:Bash hook error: This command waits in the foreground',
+                    }
+                ],
+            ),
+            stop('b', 'another plugin failed'),
+        ],
+    )
+    with path.open('ab') as stream:
+        stream.write(b'{"private unfinished')
+    result = run(tmp_path)
+    assert result.returncode == 0
+    assert 'private' not in result.stdout + result.stderr
+    assert '50.0%' in result.stdout
+    assert '2026-12-07' in result.stdout
+    report = json.loads(run(tmp_path, '--json').stdout)
+    assert report['skipped']['malformed'] == 1
+    live = report['weeks'][1]['other']
+    assert live['wait_denials'] == live['errors'] == live['blocked'] == 1
+    assert live['text_only'] == 0
+
+
+def test_session_with_only_a_prompt_is_counted(tmp_path):
+    write(tmp_path, 'project/chat.jsonl', [message('user', 'hello')])
+    assert (
+        json.loads(run(tmp_path, '--json').stdout)['weeks'][1]['other']['sessions'] == 1
+    )
+
+
 def test_judges_and_channel_sessions_are_separate(tmp_path):
     write(
         tmp_path,
