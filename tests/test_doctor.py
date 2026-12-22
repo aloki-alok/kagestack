@@ -27,7 +27,7 @@ def doctor(repo, env=None):
 
 def newest_release():
     refs = subprocess.run(
-        ['git', 'ls-remote', '--tags', '--sort=-v:refname', REPO, 'v*^{}'],
+        ['git', 'ls-remote', '--tags', '--sort=-v:refname', REPO, 'v*'],
         check=True,
         capture_output=True,
         text=True,
