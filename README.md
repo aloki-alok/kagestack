@@ -109,6 +109,8 @@ an agent that can run a command after each edit gets the check sooner, on the fi
 
 Each stop counts once even if several hooks sent the reply back. A text-only retry means Claude replied again before another tool call or prompt. A rewrite can still help. Proof counts describe judge runs, and one task can have several.
 
+“Errors on identical retries” counts how often the next tool call after an error repeats the same tool and inputs and returns another error. The denominator includes only identical retries with a matching result. A new request, stop or intervening tool call breaks the sequence. Each retry belongs to the week of its result. The report keeps counts only. A result without an error does not prove the task succeeded.
+
 The report counts text replies ending in a question mark at stops with no recorded hook errors or prevented continuation. It counts `AskUserQuestion` tool calls separately. A question can be necessary, and a statement can still ask for help.
 
 Older sessions can keep the Decide hook after an update. The comparison uses the recorded commands at each stop. It includes only recognizable lists with both review and proof and no reported count mismatch. A stop with missing information can still contribute to the overall rate. The two groups describe logged hooks, not installed versions.
