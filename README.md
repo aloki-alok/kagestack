@@ -107,6 +107,8 @@ an agent that can run a command after each edit gets the check sooner, on the fi
 
 `ks weekly` compares the last two complete Monday to Sunday weeks in local time. It reads top-level Claude Code transcripts under `~/.claude/projects` and prints aggregate counts. Use `ks weekly --week 2026-12-14` to select the later Monday. Add `--json` for a script.
 
+“Sessions interrupted” counts sessions with at least one explicit Claude Code interruption marker that week. “Interruptions / during tools” shows all markers and the subset labelled for tool use. The report recognizes standalone user text blocks and excludes them from the prompt count. A user can type the exact same marker. Ordinary corrections can also arrive without one. These counts cannot establish who was at fault or whether a stop was necessary.
+
 Each stop counts once even if several hooks sent the reply back. A text-only retry means Claude replied again before another tool call or prompt. A rewrite can still help. Proof counts describe judge runs, and one task can have several.
 
 “Errors on identical retries” counts how often the next tool call after an error repeats the same tool and inputs and returns another error. The denominator includes only identical retries with a matching result. A new request, stop or intervening tool call breaks the sequence. Each retry belongs to the week of its result. The report keeps counts only. A result without an error does not prove the task succeeded.
