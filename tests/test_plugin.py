@@ -1,5 +1,6 @@
 import json
 import re
+import shlex
 import subprocess
 import sys
 import tomllib
@@ -88,6 +89,25 @@ def test_compaction_start_runs_the_handoff_script():
         'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/handoff.py"'
     )
     assert (ROOT / 'hooks/handoff.py').is_file()
+
+
+def test_stop_hooks_preserve_a_question_required_by_the_user(tmp_path):
+    hooks = json.loads((ROOT / 'hooks/hooks.json').read_text())['hooks']
+    event = {
+        'hook_event_name': 'Stop',
+        'last_assistant_message': 'You asked me to wait for a signal.\n\nShould I run the rehearsal now?',
+    }
+    for hook in hooks['Stop'][0]['hooks']:
+        command = hook['command'].replace('${CLAUDE_PLUGIN_ROOT}', str(ROOT))
+        result = subprocess.run(
+            shlex.split(command),
+            input=json.dumps(event),
+            capture_output=True,
+            cwd=tmp_path,
+            text=True,
+            check=True,
+        )
+        assert result.stdout == ''
 
 
 def test_stop_hooks_run_the_review_proof_and_decide_scripts():
