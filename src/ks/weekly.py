@@ -295,7 +295,7 @@ def summary(counts):
             f'{counts["wait_denials"]} / {counts["token_denials"]}',
         ),
         ('Compactions', counts['compactions']),
-        ('Handoff reminders', counts['reminders']),
+        ('Compaction reminders', counts['reminders']),
     ]
 
 

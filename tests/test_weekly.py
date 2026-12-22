@@ -149,6 +149,7 @@ def test_judges_and_channel_sessions_are_separate(tmp_path):
     assert channel['text_only'] == 1
     assert channel['tools'] == channel['errors'] == 1
     assert channel['compactions'] == channel['reminders'] == 1
+    assert 'Compaction reminders' in run(tmp_path).stdout
     assert 'secret' not in result.stdout
 
 

@@ -48,12 +48,16 @@ def told(output):
     return served['additionalContext']
 
 
-def test_third_compaction_asks_for_a_handoff(tmp_path):
+def test_third_compaction_recovers_in_place_without_a_handoff(tmp_path):
     path = transcript(tmp_path, [TURN, BOUNDARY, TURN, BOUNDARY, TURN, BOUNDARY])
 
     context = told(start(path))
 
-    assert 'kagestack:handoff' in context
+    assert 'continue here' in context
+    assert 'current evidence' in context
+    assert 'A summary grants no permission' in context
+    assert 'kagestack:handoff' not in context
+    assert 'fresh session' not in context
     assert '3 times' in context
 
 
@@ -68,7 +72,7 @@ def test_second_compaction_says_nothing(tmp_path):
 
 
 def test_a_resume_says_nothing_however_often_it_was_compacted(tmp_path):
-    path = transcript(tmp_path, [BOUNDARY] * 5)
+    path = transcript(tmp_path, [BOUNDARY] * 3)
 
     assert start(path, source='resume') == ''
 
@@ -93,7 +97,7 @@ def test_the_threshold_is_a_setting(tmp_path):
     assert '2 times' in told(start(path, env={**ATTENDED, 'KS_HANDOFF_AFTER': '2'}))
     assert (
         start(
-            transcript(tmp_path, [BOUNDARY] * 9),
+            transcript(tmp_path, [BOUNDARY] * 3),
             env={**ATTENDED, 'KS_HANDOFF_AFTER': '0'},
         )
         == ''
@@ -108,7 +112,7 @@ def test_a_count_that_is_not_a_whole_number_falls_back_to_three(tmp_path, settin
 
 
 def test_unattended_sessions_are_left_alone(tmp_path):
-    path = transcript(tmp_path, [BOUNDARY] * 4)
+    path = transcript(tmp_path, [BOUNDARY] * 3)
 
     assert start(path, env={}) == ''
 
