@@ -9,7 +9,7 @@ import pytest
 KS = Path(sys.executable).parent / 'ks'
 
 FAKE_GH = """#!{python}
-import json, sys
+import json, subprocess, sys
 from pathlib import Path
 here = Path(__file__).parent
 args = sys.argv[1:]
@@ -23,6 +23,9 @@ if args[:2] == ['pr', 'view']:
 states = json.loads((here / 'states.json').read_text())
 state = states[min(count - 1, len(states) - 1)]
 if args[:2] == ['pr', 'view']:
+    if state.get('other_watch'):
+        other = subprocess.run([state['other_watch'], 'pr-watch', '12', '--timeout', '0'], capture_output=True, text=True)
+        (here / 'other-output').write_text(other.stdout)
     print(json.dumps(state['pr']))
 elif args[:2] == ['pr', 'checks']:
     print(json.dumps(state['checks']))
@@ -206,6 +209,19 @@ def test_new_review_thread_is_reported_once(github):
     assert second.stdout.splitlines()[0] == 'still waiting on: test'
 
 
+def test_conflict_leaves_unreported_comments_for_the_next_watch(github):
+    state = {'pr': pr(), 'checks': [check('pending')], 'threads': [thread(901)]}
+    github.serve({**state, 'pr': pr(merge='DIRTY')})
+    conflict = github.watch('--timeout', '0')
+    assert conflict.stdout.startswith('conflict:')
+    assert '901' not in conflict.stdout
+
+    github.serve(state)
+    after = github.watch('--timeout', '0')
+    assert '(comment 901)' in after.stdout
+    assert github.watch('--timeout', '0').returncode == 3
+
+
 def test_reply_in_a_seen_thread_is_reported_again(github):
     github.serve({'pr': pr(), 'checks': [check('pending')], 'threads': [thread(901)]})
     github.watch()
@@ -216,6 +232,54 @@ def test_reply_in_a_seen_thread_is_reported_again(github):
 
     assert result.returncode == 1
     assert '(comment 905): still crashes' in result.stdout
+
+
+def test_overlapping_watchers_report_each_comment_once(github):
+    pending = {'pr': pr(), 'checks': [check('pending')]}
+    current = {**pending, 'threads': [thread(901)]}
+    reply = {**thread(901), 'id': 905, 'body': 'one more issue'}
+    github.serve(
+        pending,
+        {**current, 'other_watch': str(KS)},
+        current,
+        {**pending, 'threads': [reply]},
+    )
+
+    result = github.watch('--timeout', '10')
+    assert '(comment 901)' in (github.bin / 'other-output').read_text()
+    assert '(comment 901)' not in result.stdout
+    assert '(comment 905)' in result.stdout
+
+
+def test_upgrade_preserves_seen_comments_and_keeps_review_text_out_of_cache(github):
+    cache = github.cache / 'kagestack/pr-watch'
+    cache.mkdir(parents=True)
+    (cache / 'acme-shop-12.json').write_text('{"T901":901}')
+    github.serve(
+        {
+            'pr': pr(),
+            'checks': [check('pending')],
+            'threads': [thread(901), thread(902, 'private-review')],
+        }
+    )
+    result = github.watch('--timeout', '0')
+    assert '(comment 901)' not in result.stdout
+    assert '(comment 902): private-review' in result.stdout
+    assert all(
+        b'private-review' not in p.read_bytes() for p in cache.iterdir() if p.is_file()
+    )
+
+
+def test_damaged_legacy_cache_warns_and_favors_showing_the_comment(github):
+    cache = github.cache / 'kagestack/pr-watch'
+    cache.mkdir(parents=True)
+    (cache / 'acme-shop-12.json').write_text('{"T901":')
+    github.serve({'pr': pr(), 'checks': [check('pending')], 'threads': [thread(901)]})
+
+    first = github.watch('--timeout', '0')
+    assert '(comment 901)' in first.stdout
+    assert 'cache' in first.stderr
+    assert github.watch('--timeout', '0').returncode == 3
 
 
 def test_one_log_read_per_failed_run(github):
