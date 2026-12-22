@@ -26,12 +26,19 @@ flowchart TD
   X --> Y["Dec 22: weekly reports count question endings"]
   Y --> Z["Dec 22: long chats continue in place"]
   Z --> AA["Dec 22: track errors on identical retries"]
-  AA --> AB["Dec 23: separate interruptions from prompts"]:::check
+  AA --> AB["Dec 23: separate interruptions from prompts"]
+  AB --> AC["Dec 23: coordinate review notifications"]:::check
 ```
 
 # Changes, release by release
 
 kagestack changes almost every day, and I kept losing track of why. So each release here says what you or an agent saw before it, what changed, why, and the test behind it. The ideas that tied in a blind test are here too, marked as not shipped, because a failed idea is still worth remembering.
+
+## 0.54.1 · Dec 23 · Keep review comments visible across conflicts
+
+When a conflict took priority, `ks pr-watch` used to remember comments it never showed. Two watchers could also report the same comment. Watchers using the same local cache now coordinate delivery. After the conflict clears, the next watch can report an unseen comment that remains open. A new reply still gets through.
+
+Run `python -m pytest -q tests/test_pr_watch.py` to exercise the watcher against a simulated GitHub service.
 
 ## 0.54.0 · Dec 23 · Count interrupted sessions
 

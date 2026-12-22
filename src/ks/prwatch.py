@@ -1,9 +1,11 @@
 import json
 import os
 import re
+import sqlite3
 import subprocess
 import sys
 import time
+from contextlib import closing
 from pathlib import Path
 from typing import NamedTuple
 
@@ -159,7 +161,7 @@ def failed_logs(checks, repo):
     return lines + [link for link in links if link]
 
 
-def event(found, seen):
+def event(found):
     pull = found.pull
     if pull['state'] != 'OPEN':
         return READY, [f'{pull["state"].lower()}: {pull["url"]}']
@@ -167,12 +169,8 @@ def event(found, seen):
         return NEEDS_WORK, [
             f'conflict: rebase {pull["headRefName"]} on {pull["baseRefName"]}'
         ]
-    new = [thread for thread in found.threads if seen.get(thread.id) != thread.comment]
-    if new:
-        return NEEDS_WORK, [
-            f'new review comments: {len(new)}',
-            *(thread.line for thread in new),
-        ]
+    if found.threads and report_comments(pull, found.threads):
+        return NEEDS_WORK, []
     broken = [check for check in found.checks if check['bucket'] in BROKEN_BUCKETS]
     if broken:
         names = ', '.join(check['name'] for check in broken)
@@ -190,14 +188,43 @@ def seen_file(pull):
     return Path(cache, 'kagestack', 'pr-watch', name)
 
 
-def read_seen(path):
-    return json.loads(path.read_text()) if path.exists() else {}
+def legacy_comments(path):
+    if not path.exists():
+        return {}
+    try:
+        saved = json.loads(path.read_text())
+        if isinstance(saved, dict):
+            return saved
+    except ValueError as error:
+        print(f'ks pr-watch: ignoring damaged comment cache: {error}', file=sys.stderr)
+        return {}
+    print('ks pr-watch: ignoring invalid comment cache', file=sys.stderr)
+    return {}
 
 
-def remember(path, threads, seen):
+def report_comments(pull, threads):
+    path = seen_file(pull)
     path.parent.mkdir(parents=True, exist_ok=True)
-    latest = {thread.id: thread.comment for thread in threads}
-    path.write_text(json.dumps({**seen, **latest}))
+    previous = legacy_comments(path)
+    with closing(sqlite3.connect(path.parent / 'comments.sqlite3')) as db, db:
+        db.execute('BEGIN IMMEDIATE')
+        db.execute(
+            'CREATE TABLE IF NOT EXISTS delivered ('
+            'pull TEXT, thread TEXT, comment INTEGER, PRIMARY KEY (pull, thread, comment))'
+        )
+        lines = []
+        for thread in threads:
+            if previous.get(thread.id) == thread.comment:
+                continue
+            added = db.execute(
+                'INSERT INTO delivered VALUES (?, ?, ?) ON CONFLICT DO NOTHING',
+                (pull['url'], thread.id, thread.comment),
+            )
+            if added.rowcount:
+                lines.append(thread.line)
+        if lines:
+            print(f'new review comments: {len(lines)}', *lines, sep='\n', flush=True)
+        return bool(lines)
 
 
 def waiting_on(found):
@@ -220,11 +247,12 @@ def pr_watch(args):
     deadline = time.monotonic() + args.timeout
     try:
         found = snapshot(number)
-        path = seen_file(found.pull)
-        seen = read_seen(path)
-        while not (result := event(found, seen)) and time.monotonic() < deadline:
+        while not (result := event(found)) and time.monotonic() < deadline:
             time.sleep(args.interval)
             found = snapshot(number)
+    except (sqlite3.Error, OSError, ValueError) as failure:
+        print(f'ks pr-watch: {failure}', file=sys.stderr)
+        return ERROR
     except subprocess.CalledProcessError as failure:
         print(
             f'ks pr-watch: {" ".join(failure.cmd)}: {failure.stderr}', file=sys.stderr
@@ -234,6 +262,6 @@ def pr_watch(args):
         print(f'still waiting on: {waiting_on(found)}')
         return STILL_WAITING
     code, lines = result
-    remember(path, found.threads, seen)
-    print('\n'.join(lines))
+    if lines:
+        print('\n'.join(lines))
     return code
