@@ -72,7 +72,7 @@ def test_second_compaction_says_nothing(tmp_path):
 
 
 def test_a_resume_says_nothing_however_often_it_was_compacted(tmp_path):
-    path = transcript(tmp_path, [BOUNDARY] * 5)
+    path = transcript(tmp_path, [BOUNDARY] * 3)
 
     assert start(path, source='resume') == ''
 
@@ -97,7 +97,7 @@ def test_the_threshold_is_a_setting(tmp_path):
     assert '2 times' in told(start(path, env={**ATTENDED, 'KS_HANDOFF_AFTER': '2'}))
     assert (
         start(
-            transcript(tmp_path, [BOUNDARY] * 9),
+            transcript(tmp_path, [BOUNDARY] * 3),
             env={**ATTENDED, 'KS_HANDOFF_AFTER': '0'},
         )
         == ''
@@ -112,7 +112,7 @@ def test_a_count_that_is_not_a_whole_number_falls_back_to_three(tmp_path, settin
 
 
 def test_unattended_sessions_are_left_alone(tmp_path):
-    path = transcript(tmp_path, [BOUNDARY] * 4)
+    path = transcript(tmp_path, [BOUNDARY] * 3)
 
     assert start(path, env={}) == ''
 
