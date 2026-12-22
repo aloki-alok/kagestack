@@ -8,6 +8,8 @@ from pathlib import Path
 from ks.proof import verdict_label
 
 WEEK = timedelta(days=7)
+TOOL_INTERRUPT = '[Request interrupted by user for tool use]'
+INTERRUPTS = {'[Request interrupted by user]', TOOL_INTERRUPT}
 REASONS = {
     'decide': 'Your reply ends with a question',
     'offer': 'Your reply offers a routine step',
@@ -218,7 +220,11 @@ def session(path, monday, weeks, seen, quality):
         message = event.get('message')
         content = message.get('content') if isinstance(message, dict) else None
         request = prompt(event, content)
-        group = group or source(request)
+        interrupted = (
+            isinstance(content, list) and len(content) == 1 and request in INTERRUPTS
+        )
+        origin = None if interrupted else source(request)
+        group = group or origin
         try:
             day = datetime.fromisoformat(event['timestamp']).astimezone().date()
         except (KeyError, ValueError, TypeError, OverflowError):
@@ -241,7 +247,11 @@ def session(path, monday, weeks, seen, quality):
         if uid:
             seen.add(uid)
         counts = totals[index]
-        if request and source(request):
+        if interrupted:
+            counts['interruptions'] += 1
+            counts['tool_interruptions'] += request == TOOL_INTERRUPT
+            counts['interrupted_sessions'] = 1
+        if origin:
             counts['prompts'] += 1
         record(event, content, counts, turn)
     for week, counts in zip(weeks, totals, strict=True):
@@ -268,7 +278,8 @@ def collect(root, monday):
     empty = Counter(
         dict.fromkeys(
             (
-                'sessions stops blocked decide proof review text_only tools results errors '
+                'sessions interruptions tool_interruptions interrupted_sessions '
+                'stops blocked decide proof review text_only tools results errors '
                 'same_retries repeat_errors pre_tool_errors wait_denials token_denials compactions reminders prompts '
                 'replies question_endings question_tools known_stops decide_stops '
                 'with_decide_questions with_decide_replies without_decide_questions without_decide_replies'
@@ -300,6 +311,14 @@ def rate(part, total):
 def summary(counts):
     return [
         ('Sessions', counts['sessions']),
+        (
+            'Sessions interrupted',
+            rate(counts['interrupted_sessions'], counts['sessions']),
+        ),
+        (
+            'Interruptions / during tools',
+            f'{counts["interruptions"]} / {counts["tool_interruptions"]}',
+        ),
         ('Replies ending in ?', rate(counts['question_endings'], counts['replies'])),
         (
             '  With Decide',
@@ -351,6 +370,8 @@ def report(data):
         [
             '',
             'Question endings count punctuation on replies with no stop errors.',
+            'Interruptions count explicit user interrupt markers. Tool interruptions are a subset.',
+            'Each session counts once per week. A marker does not say why the user stopped.',
             'They include necessary questions and miss requests phrased as statements.',
             'Decide comparisons require both review and proof in the stop log.',
             'AskUserQuestion counts tool calls separately.',
