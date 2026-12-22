@@ -7,7 +7,7 @@ flowchart TD
   EDIT --> COMMIT["Commits"]
   COMMIT --> END["Turn ends"]
   END -->|new commits| REV["A fresh reviewer reads them"]:::check
-  END -->|reply ends by asking you| DEC["Sent back: decide, then list the calls"]:::stop
+  START --> DEC["Check authority and what can be undone"]
   END --> YOU["Reply to you"]:::you
   LONG["Third compaction"]:::check -.-> HAND["Hand off to a fresh session"]
 ```
@@ -22,7 +22,7 @@ Think of a good kitchen: nobody re-invents how to make the stock each morning, t
 
 ## Checks catch what text can't
 
-A rule in a prompt is a sticky note. It works until the context fills up and the note falls off. A check runs every single time. So when a mistake keeps coming back, it becomes a check, not more text. Hooks send back an edit that adds a code comment, a reply that asks you something the agent could decide, and commits nobody reviewed. See [What runs on its own](hooks.md), [How work gets reviewed](review.md) and [The ks command](ks-command.md).
+Hooks can check whether a new commit has a review and proof, or whether an edit added a code comment. The agent uses the request and applicable rules to judge when it needs your approval. See [What runs on its own](hooks.md), [How work gets reviewed](review.md) and [The ks command](ks-command.md).
 
 ## Every change is tested before it ships
 

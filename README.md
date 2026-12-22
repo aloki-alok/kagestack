@@ -46,9 +46,11 @@ each claude code session starts with a short map from kinds of task to playbooks
 
 when a turn ends on commits made this session, it can't finish until a fresh agent has reviewed them and claude saved the report with `ks reviewed <file>`. claude fixes what the review confirms, and a fix gets its own review. it runs in unattended sessions too. if no review can run, the reply has to say "not reviewed". the same goes for proof: `ks proof --done-when "<outcome>" --run "<command>"` runs the command itself at the commit, or takes a screenshot or report, and a fresh judge checks it against the outcome. only a pass counts, or the reply says "not verified". `KS_REVIEW=0` and `KS_PROOF=0` turn them off.
 
-## decides instead of asking
+## when the agent asks
 
-if a reply ends with a question you'd just say yes to, claude goes back, does it, and lists what it decided. it still asks before a one-way door, as [`principles.md`](src/ks/principles.md) defines it: production writes, migrations, money, deletes, force-pushes, protected merges, access grants and messages outside the team. `KS_DECIDE=0` turns it off.
+the agent checks the request, the target, who would be affected and what it could undo. it handles authorized reversible steps and checks the result. if it needs permission or a fact it can't verify, it pauses that step and continues independent work. see [the decision rules](src/ks/principles.md).
+
+these are instructions for the agent. keep access controls and required approvals in place. the old question filter and its `KS_DECIDE` switch are retired.
 
 ## keeps secrets out of the chat
 
