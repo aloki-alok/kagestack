@@ -234,3 +234,54 @@ def test_last_retry_is_stable_when_next_week_arrives(tmp_path):
     )
     live = json.loads(run(tmp_path, '--json').stdout)['weeks'][1]['other']
     assert live['text_only'] == live['stops'] == 1
+
+
+def reply(text):
+    return message('assistant', [{'type': 'text', 'text': text}])
+
+
+def test_count_question_endings_only_on_unblocked_replies(tmp_path):
+    write(
+        tmp_path,
+        'project/chat.jsonl',
+        [
+            reply('Private approval?'),
+            stop('old', 'Your reply offers a routine step'),
+            reply('Finished.'),
+            stop('final'),
+            reply('Intermediate?'),
+            message('assistant', [{'type': 'tool_use', 'name': 'AskUserQuestion'}]),
+            stop('tool'),
+            reply('**Ready for private review?**\n'),
+            stop('ask'),
+            stop('ask'),
+            reply('Stale?'),
+            message('user', 'new request'),
+            stop('empty'),
+            reply('Blocked by another hook?'),
+            stop('external', 'other hook failed'),
+            reply('Confirmed？'),
+            stop('wide'),
+        ],
+    )
+    result = run(tmp_path, '--json')
+    assert 'private' not in result.stdout.lower()
+    live = json.loads(result.stdout)['weeks'][1]['other']
+    assert live['replies'] == 3
+    assert live['question_endings'] == 2
+    assert live['question_tools'] == 1
+    assert '2/3 (66.7%)' in run(tmp_path).stdout
+
+
+def test_reply_is_counted_in_week_of_stop(tmp_path):
+    write(
+        tmp_path,
+        'project/chat.jsonl',
+        [
+            dict(reply('Which sample?'), timestamp='2026-12-13T18:29:59Z'),
+            stop('next'),
+        ],
+    )
+    previous, current = json.loads(run(tmp_path, '--json').stdout)['weeks']
+    assert previous['other']['replies'] == 0
+    assert current['other']['question_endings'] == 1
