@@ -370,9 +370,9 @@ def report(data):
         [
             '',
             'Question endings count punctuation on replies with no stop errors.',
+            'They include necessary questions and miss requests phrased as statements.',
             'Interruptions count explicit user interrupt markers. Tool interruptions are a subset.',
             'Each session counts once per week. A marker does not say why the user stopped.',
-            'They include necessary questions and miss requests phrased as statements.',
             'Decide comparisons require both review and proof in the stop log.',
             'AskUserQuestion counts tool calls separately.',
             'A stop can trigger several hooks. Each stop counts once in the rate.',
