@@ -148,7 +148,9 @@ ks pr-watch 12
 | `merged: <url>` or `closed: <url>` | 0 |
 | `still waiting on: <checks>` after `--timeout` (30 minutes) | 3 |
 
-it reports each review comment once, so starting it again after a reply waits for the next event. an agent runs it in the background, so waiting costs no tokens. the plugin sends a foreground run to the background.
+Watchers sharing the same local cache coordinate which one prints the latest comment on each open thread. If a conflict takes priority, an unseen comment stays eligible for the next check after the conflict clears. A new reply has its own ID. The watcher reads older JSON records and stores the pull request URL, thread ID and comment ID in a local SQLite file. It keeps review text out of that file.
+
+This coordinates notifications on one machine. It does not assign ownership of the work. Clearing the cache, using separate caches or stopping a process between output and commit can repeat a notification. The plugin sends a foreground run to the background.
 
 ## ks tools
 
