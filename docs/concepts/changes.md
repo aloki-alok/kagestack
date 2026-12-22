@@ -24,12 +24,17 @@ flowchart TD
   V --> W["Dec 22: ks weekly compares hook activity across two weeks"]
   W --> X["Dec 22: agents check authority before acting"]
   X --> Y["Dec 22: weekly reports count question endings"]
-  Y --> Z["Dec 22: long chats continue in place"]:::check
+  Y --> Z["Dec 22: long chats continue in place"]
+  Z --> AA["Dec 22: track errors on identical retries"]:::check
 ```
 
 # Changes, release by release
 
 kagestack changes almost every day, and I kept losing track of why. So each release here says what you or an agent saw before it, what changed, why, and the test behind it. The ideas that tied in a blind test are here too, marked as not shipped, because a failed idea is still worth remembering.
+
+## 0.53.0 · Dec 22 · See what happened on the next attempt
+
+One failed tool call used to look the same whether an identical retry worked or failed again. Run `ks weekly` to see how many immediate, identical retries returned another error in each group. A changed approach falls outside this measure. The report saves no arguments. The agent can still retry.
 
 ## 0.52.0 · Dec 22 · Keep working in the same chat
 

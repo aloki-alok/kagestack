@@ -38,6 +38,75 @@ def message(role, content):
     return dict(type=role, timestamp=START, message={'content': content})
 
 
+def call(uid, value='secret', name='Example'):
+    return message(
+        'assistant', [dict(type='tool_use', id=uid, name=name, input={'arg': value})]
+    )
+
+
+def result(uid, error=True):
+    return message('user', [dict(type='tool_result', tool_use_id=uid, is_error=error)])
+
+
+def test_identical_retries_split_by_result_without_saving_arguments(tmp_path):
+    write(
+        tmp_path,
+        'project/retry.jsonl',
+        [
+            call('a'),
+            result('a'),
+            call('b'),
+            result('b'),
+            message('assistant', 'thinking'),
+            call('c'),
+            result('c', False),
+            call('d'),
+            result('d'),
+            call('e', 'changed'),
+            result('e'),
+            call('f', 'changed', 'Other'),
+            result('f'),
+        ],
+    )
+    output = run(tmp_path, '--json').stdout
+    assert 'secret' not in output
+    counts = json.loads(output)['weeks'][1]['other']
+    assert counts['errors'] == 5
+    assert counts['same_retries'] == 2
+    assert counts['repeat_errors'] == 1
+    assert '1/2 (50.0%)' in run(tmp_path).stdout
+
+
+def test_retries_require_an_adjacent_matched_pair_in_one_turn(tmp_path):
+    write(
+        tmp_path,
+        'project/gaps.jsonl',
+        [
+            call('a'),
+            result('a'),
+            message('user', 'again'),
+            call('b'),
+            result('b'),
+            stop('end'),
+            call('c'),
+            result('c'),
+            call('d'),
+            call('e'),
+            result('d'),
+            result('e'),
+            call('f'),
+            result('f'),
+            call('g'),
+            result('unmatched'),
+            call('h'),
+            result('h'),
+            call('i'),
+        ],
+    )
+    counts = json.loads(run(tmp_path, '--json').stdout)['weeks'][1]['other']
+    assert counts['same_retries'] == 0
+
+
 def test_two_local_weeks_count_each_blocked_stop_once(tmp_path):
     blocked = stop('a', 'Your reply ends with a question', 'Commit secret has no proof')
     write(
