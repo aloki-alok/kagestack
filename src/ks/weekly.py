@@ -74,6 +74,22 @@ def source(content):
     return None
 
 
+def hook_group(event):
+    infos = event.get('hookInfos')
+    if not isinstance(infos, list):
+        return None
+    scripts = set()
+    for info in infos:
+        if not isinstance(info, dict) or not isinstance(info.get('command'), str):
+            return None
+        command = info['command']
+        if command.startswith('python3 "${CLAUDE_PLUGIN_ROOT}/hooks/'):
+            scripts.add(command.split('/')[-1].removesuffix('"'))
+    if {'proof.py', 'review.py'} <= scripts:
+        return 'with_decide' if 'decide.py' in scripts else 'without_decide'
+    return None
+
+
 @dataclass
 class Turn:
     question: bool | None = None
@@ -83,6 +99,10 @@ class Turn:
         if self.retry is not None and self.question is not None:
             self.retry['text_only'] += 1
         errors = event.get('hookErrors', [])
+        group = hook_group(event)
+        if group:
+            counts['known_stops'] += 1
+            counts['decide_stops'] += group == 'with_decide'
         if (
             self.question is not None
             and not errors
@@ -90,6 +110,9 @@ class Turn:
         ):
             counts['replies'] += 1
             counts['question_endings'] += self.question
+            if group:
+                counts[f'{group}_replies'] += 1
+                counts[f'{group}_questions'] += self.question
         blocked = counts['blocked']
         count_stop(counts, errors)
         self.retry = counts if counts['blocked'] > blocked else None
@@ -215,7 +238,8 @@ def collect(root, monday):
             (
                 'sessions stops blocked decide proof review text_only tools results errors '
                 'pre_tool_errors wait_denials token_denials compactions reminders prompts '
-                'replies question_endings question_tools'
+                'replies question_endings question_tools known_stops decide_stops '
+                'with_decide_questions with_decide_replies without_decide_questions without_decide_replies'
             ).split(),
             0,
         )
@@ -245,7 +269,16 @@ def summary(counts):
     return [
         ('Sessions', counts['sessions']),
         ('Replies ending in ?', rate(counts['question_endings'], counts['replies'])),
+        (
+            '  With Decide',
+            rate(counts['with_decide_questions'], counts['with_decide_replies']),
+        ),
+        (
+            '  Without Decide',
+            rate(counts['without_decide_questions'], counts['without_decide_replies']),
+        ),
         ('AskUserQuestion calls', counts['question_tools']),
+        ('Stops listing Decide', rate(counts['decide_stops'], counts['known_stops'])),
         ('Stops sent back', rate(counts['blocked'], counts['stops'])),
         (
             'Decide / proof / review',
@@ -281,6 +314,10 @@ def report(data):
     lines.extend(
         [
             '',
+            'Question endings count punctuation on replies with no stop errors.',
+            'They include necessary questions and miss requests phrased as statements.',
+            'Decide comparisons require both review and proof in the stop log.',
+            'AskUserQuestion counts tool calls separately.',
             'A stop can trigger several hooks. Each stop counts once in the rate.',
             'Text-only retries reached another stop without a tool or new prompt.',
             'Judge verdicts count evaluations. A task can have several evaluations.',

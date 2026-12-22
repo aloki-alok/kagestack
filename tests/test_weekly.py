@@ -285,3 +285,37 @@ def test_reply_is_counted_in_week_of_stop(tmp_path):
     previous, current = json.loads(run(tmp_path, '--json').stdout)['weeks']
     assert previous['other']['replies'] == 0
     assert current['other']['question_endings'] == 1
+
+
+def test_mixed_stop_hooks_are_measured_from_the_event(tmp_path):
+    def hooked(uid, *scripts):
+        commands = [
+            {'command': f'python3 "${{CLAUDE_PLUGIN_ROOT}}/hooks/{script}.py"'}
+            for script in scripts
+        ]
+        return dict(stop(uid), hookInfos=commands)
+
+    write(
+        tmp_path,
+        'project/mixed.jsonl',
+        [
+            reply('Ready?'),
+            hooked('legacy', 'review', 'proof', 'decide'),
+            reply('Finished.'),
+            hooked('latest', 'review', 'proof'),
+            reply('Other plugin?'),
+            hooked('other', 'decide'),
+            reply('Partial?'),
+            dict(stop('partial'), hookInfos=[None, {'command': 3}]),
+            reply('Blocked?'),
+            dict(hooked('halted', 'review', 'proof'), preventedContinuation=True),
+        ],
+    )
+    live = json.loads(run(tmp_path, '--json').stdout)['weeks'][1]['other']
+    assert live['replies'] == 4
+    assert live['question_endings'] == 3
+    assert live['known_stops'] == 3
+    assert live['decide_stops'] == 1
+    assert live['with_decide_replies'] == live['with_decide_questions'] == 1
+    assert live['without_decide_replies'] == 1
+    assert live['without_decide_questions'] == 0
