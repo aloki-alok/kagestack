@@ -93,8 +93,35 @@ def hook_group(event):
 class Turn:
     question: bool | None = None
     retry: Counter | None = None
+    pending: tuple[str, tuple, bool] | None = None
+    failed: tuple | None = None
+
+    def call(self, block):
+        previous = self.failed
+        self.failed = self.pending = None
+        uid, name, args = block.get('id'), block.get('name'), block.get('input')
+        if not (isinstance(uid, str) and uid and isinstance(name, str) and name):
+            return
+        if isinstance(args, dict):
+            key = name, json.dumps(args, sort_keys=True)
+            self.pending = uid, key, key == previous
+
+    def result(self, block, counts):
+        pending = self.pending
+        self.failed = self.pending = None
+        if not pending or pending[0] != block.get('tool_use_id'):
+            return
+        error = block.get('is_error', False)
+        if not isinstance(error, bool):
+            return
+        if pending[2]:
+            counts['same_retries'] += 1
+            counts['repeat_errors'] += error
+        if error:
+            self.failed = pending[1]
 
     def stop(self, counts, event):
+        self.failed = self.pending = None
         if self.retry is not None and self.question is not None:
             self.retry['text_only'] += 1
         errors = event.get('hookErrors', [])
@@ -138,11 +165,13 @@ def record(event, content, counts, turn):
             continue
         name = block.get('type')
         if kind == 'assistant' and name == 'tool_use':
+            turn.call(block)
             counts['tools'] += 1
             counts['question_tools'] += block.get('name') == 'AskUserQuestion'
             turn.retry = None
             turn.question = None
         if kind == 'user' and name == 'tool_result':
+            turn.result(block, counts)
             counts['results'] += 1
             counts['errors'] += bool(block.get('is_error'))
             if block.get('is_error'):
@@ -240,7 +269,7 @@ def collect(root, monday):
         dict.fromkeys(
             (
                 'sessions stops blocked decide proof review text_only tools results errors '
-                'pre_tool_errors wait_denials token_denials compactions reminders prompts '
+                'same_retries repeat_errors pre_tool_errors wait_denials token_denials compactions reminders prompts '
                 'replies question_endings question_tools known_stops decide_stops '
                 'with_decide_questions with_decide_replies without_decide_questions without_decide_replies'
             ).split(),
@@ -291,6 +320,10 @@ def summary(counts):
         ('Tool calls', counts['tools']),
         ('Errors in tool results', rate(counts['errors'], counts['results'])),
         (
+            'Errors on identical retries',
+            rate(counts['repeat_errors'], counts['same_retries']),
+        ),
+        (
             'Wait / token denials',
             f'{counts["wait_denials"]} / {counts["token_denials"]}',
         ),
@@ -323,6 +356,8 @@ def report(data):
             'AskUserQuestion counts tool calls separately.',
             'A stop can trigger several hooks. Each stop counts once in the rate.',
             'Text-only retries reached another stop without a tool or new prompt.',
+            'Identical retries repeat the failed tool and inputs immediately in the same turn.',
+            'Only matched results count. A result without an error can still miss the goal.',
             'Judge verdicts count evaluations. A task can have several evaluations.',
             'Excludes subagents and macOS temporary projects from live counts.',
         ]
