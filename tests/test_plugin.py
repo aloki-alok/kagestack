@@ -110,18 +110,16 @@ def test_stop_hooks_preserve_a_question_required_by_the_user(tmp_path):
         assert result.stdout == ''
 
 
-def test_stop_hooks_run_the_review_proof_and_decide_scripts():
+def test_only_review_and_proof_gate_the_end_of_a_turn():
     hooks = json.loads((ROOT / 'hooks/hooks.json').read_text())['hooks']
 
     commands = [hook['command'] for hook in hooks['Stop'][0]['hooks']]
     assert commands == [
         'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/review.py"',
         'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/proof.py"',
-        'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/decide.py"',
     ]
     assert (ROOT / 'hooks/review.py').is_file()
     assert (ROOT / 'hooks/proof.py').is_file()
-    assert (ROOT / 'hooks/decide.py').is_file()
 
 
 def door_lines():
