@@ -93,7 +93,14 @@ def test_compaction_start_runs_the_handoff_script():
 
 def test_stop_hooks_preserve_a_question_required_by_the_user(tmp_path):
     hooks = json.loads((ROOT / 'hooks/hooks.json').read_text())['hooks']
+    transcript = tmp_path / 'session.jsonl'
+    request = {'role': 'user', 'content': 'Wait for my signal before the rehearsal.'}
+    transcript.write_text(json.dumps({'type': 'user', 'message': request}) + '\n')
     event = {
+        'session_id': 'rehearsal',
+        'transcript_path': str(transcript),
+        'cwd': str(tmp_path),
+        'stop_hook_active': False,
         'hook_event_name': 'Stop',
         'last_assistant_message': 'You asked me to wait for a signal.\n\nShould I run the rehearsal now?',
     }
