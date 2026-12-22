@@ -25,12 +25,17 @@ flowchart TD
   W --> X["Dec 22: agents check authority before acting"]
   X --> Y["Dec 22: weekly reports count question endings"]
   Y --> Z["Dec 22: long chats continue in place"]
-  Z --> AA["Dec 22: track errors on identical retries"]:::check
+  Z --> AA["Dec 22: track errors on identical retries"]
+  AA --> AB["Dec 23: separate interruptions from prompts"]:::check
 ```
 
 # Changes, release by release
 
 kagestack changes almost every day, and I kept losing track of why. So each release here says what you or an agent saw before it, what changed, why, and the test behind it. The ideas that tied in a blind test are here too, marked as not shipped, because a failed idea is still worth remembering.
+
+## 0.54.0 · Dec 23 · Count interrupted sessions
+
+Claude Code records some interruptions as user text. The weekly report used to count these markers as prompts. Run `ks weekly` to see how many sessions had a marker and how many interruptions involved tool use. Several interruptions in one session count once in the session rate. The report does not infer intent or store messages.
 
 ## 0.53.0 · Dec 22 · See what happened on the next attempt
 

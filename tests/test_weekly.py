@@ -38,6 +38,76 @@ def message(role, content):
     return dict(type=role, timestamp=START, message={'content': content})
 
 
+def interruption(tool=False):
+    text = (
+        '[Request interrupted by user for tool use]'
+        if tool
+        else '[Request interrupted by user]'
+    )
+    return message('user', [{'type': 'text', 'text': text}])
+
+
+def test_interrupted_sessions_are_distinct_from_prompts_and_events(tmp_path):
+    marker = dict(interruption(True), uuid='shared')
+    write(
+        tmp_path,
+        'project/first.jsonl',
+        [
+            message('user', 'private'),
+            call('a'),
+            result('a'),
+            marker,
+            call('b'),
+            result('b'),
+            interruption(),
+            marker,
+            dict(interruption(), timestamp='2026-12-13T18:29:59Z'),
+        ],
+    )
+    write(tmp_path, 'project/second.jsonl', [message('user', 'other')])
+    output = run(tmp_path, '--json').stdout
+    assert 'private' not in output
+    first, last = json.loads(output)['weeks']
+    assert first['other']['interrupted_sessions'] == 1
+    counts = last['other']
+    assert counts['prompts'] == 2
+    assert counts['interruptions'] == 2
+    assert counts['tool_interruptions'] == 1
+    assert counts['interrupted_sessions'] == 1
+    assert counts['same_retries'] == 0
+    assert '1/2 (50.0%)' in run(tmp_path).stdout
+
+
+def test_only_standalone_user_text_markers_count_as_interruptions(tmp_path):
+    block = interruption()['message']['content'][0]
+    write(
+        tmp_path,
+        'project/plain.jsonl',
+        [
+            message('user', block['text']),
+            message('assistant', [block]),
+            message('user', [block, block]),
+            dict(interruption(), isMeta=True),
+            message('user', 'quoted ' + block['text']),
+            message('user', [dict(type='tool_result', content=block['text'])]),
+        ],
+    )
+    write(
+        tmp_path,
+        'project/kage.jsonl',
+        [
+            interruption(),
+            message('user', '<channel source="kage">'),
+            interruption(True),
+        ],
+    )
+    week = json.loads(run(tmp_path, '--json').stdout)['weeks'][1]
+    assert week['other']['interruptions'] == 0
+    assert week['channel']['interruptions'] == 2
+    assert week['channel']['prompts'] == 1
+    assert week['channel']['interrupted_sessions'] == 1
+
+
 def call(uid, value='secret', name='Example'):
     return message(
         'assistant', [dict(type='tool_use', id=uid, name=name, input={'arg': value})]
