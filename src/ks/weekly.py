@@ -1,6 +1,7 @@
 import json
 import sys
 from collections import Counter
+from dataclasses import dataclass
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
@@ -44,11 +45,10 @@ def events(path, quality):
             try:
                 event = json.loads(line)
             except ValueError:
-                quality['malformed'] += 1
-                continue
+                event = None
             if not isinstance(event, dict) or not valid(event):
                 quality['malformed'] += 1
-                continue
+                event = None
             yield event
 
 
@@ -73,15 +73,56 @@ def source(content):
     return None
 
 
-def record(event, content, counts, pending):
+def hook_group(event):
+    infos = event.get('hookInfos')
+    if not isinstance(infos, list) or event.get('hookCount', len(infos)) != len(infos):
+        return None
+    scripts = set()
+    for info in infos:
+        if not isinstance(info, dict) or not isinstance(info.get('command'), str):
+            return None
+        command = info['command']
+        if command.startswith('python3 "${CLAUDE_PLUGIN_ROOT}/hooks/'):
+            scripts.add(command.split('/')[-1].removesuffix('"'))
+    if {'proof.py', 'review.py'} <= scripts:
+        return 'with_decide' if 'decide.py' in scripts else 'without_decide'
+    return None
+
+
+@dataclass
+class Turn:
+    question: bool | None = None
+    retry: Counter | None = None
+
+    def stop(self, counts, event):
+        if self.retry is not None and self.question is not None:
+            self.retry['text_only'] += 1
+        errors = event.get('hookErrors', [])
+        group = hook_group(event)
+        if group:
+            counts['known_stops'] += 1
+            counts['decide_stops'] += group == 'with_decide'
+        if (
+            self.question is not None
+            and not errors
+            and not event.get('preventedContinuation')
+        ):
+            counts['replies'] += 1
+            counts['question_endings'] += self.question
+            if group:
+                counts[f'{group}_replies'] += 1
+                counts[f'{group}_questions'] += self.question
+        blocked = counts['blocked']
+        count_stop(counts, errors)
+        self.retry = counts if counts['blocked'] > blocked else None
+        self.question = None
+
+
+def record(event, content, counts, turn):
     kind = event['type']
     if kind == 'system' and event.get('subtype') == 'stop_hook_summary':
-        if pending is not None:
-            pending['text_only'] += pending.pop('reply', 0)
-        blocked = counts['blocked']
-        count_stop(counts, event.get('hookErrors') or [])
-        counts.pop('reply', None)
-        return counts if counts['blocked'] > blocked else None
+        turn.stop(counts, event)
+        return
     if kind == 'system' and event.get('subtype') == 'compact_boundary':
         counts['compactions'] += 1
     if kind == 'attachment':
@@ -98,17 +139,23 @@ def record(event, content, counts, pending):
         name = block.get('type')
         if kind == 'assistant' and name == 'tool_use':
             counts['tools'] += 1
-            pending = None
+            counts['question_tools'] += block.get('name') == 'AskUserQuestion'
+            turn.retry = None
+            turn.question = None
         if kind == 'user' and name == 'tool_result':
             counts['results'] += 1
             counts['errors'] += bool(block.get('is_error'))
             if block.get('is_error'):
                 count_denials(counts, str(block.get('content')))
-        if kind == 'assistant' and name == 'text':
-            if pending is not None:
-                pending['reply'] = 1
-            counts['verdict'] = verdict_label(str(block.get('text'))).lower()
-    return pending
+        text = block.get('text')
+        if (
+            kind == 'assistant'
+            and name == 'text'
+            and isinstance(text, str)
+            and text.strip()
+        ):
+            turn.question = text.rstrip(' *_\n\t\r').endswith(('?', '？', '؟'))
+            counts['verdict'] = verdict_label(text).lower()
 
 
 def count_denials(counts, error):
@@ -132,8 +179,11 @@ def prompt(event, content):
 def session(path, monday, weeks, seen, quality):
     group = None
     totals = [Counter(), Counter()]
-    pending = None
+    turn = Turn()
     for event in events(path, quality):
+        if event is None:
+            turn = Turn()
+            continue
         if event.get('type') not in ('system', 'user', 'assistant', 'attachment'):
             continue
         message = event.get('message')
@@ -144,28 +194,29 @@ def session(path, monday, weeks, seen, quality):
             day = datetime.fromisoformat(event['timestamp']).astimezone().date()
         except (KeyError, ValueError, TypeError, OverflowError):
             quality['undated'] += 1
+            turn = Turn()
             continue
         index = (day - monday).days // 7 + 1
-        if index > 1 and pending is not None:
-            following = Counter()
-            pending = None if request else record(event, content, following, pending)
-            if pending is following:
-                pending = None
-            continue
         uid = event.get('uuid')
-        if index not in (0, 1) or (uid and uid in seen):
+        if uid and uid in seen:
+            continue
+        if request:
+            turn = Turn()
+        if index > 1 and turn.retry is None:
+            continue
+        if index not in (0, 1):
+            record(event, content, Counter(), turn)
+            if event.get('subtype') == 'stop_hook_summary':
+                turn = Turn()
             continue
         if uid:
             seen.add(uid)
         counts = totals[index]
-        if request:
-            pending = None
-            if source(request):
-                counts['prompts'] += 1
-        pending = record(event, content, counts, pending)
+        if request and source(request):
+            counts['prompts'] += 1
+        record(event, content, counts, turn)
     for week, counts in zip(weeks, totals, strict=True):
         decision = counts.pop('verdict', 'unknown')
-        counts.pop('reply', None)
         if group == 'judges':
             if counts['stops']:
                 week['judges'][decision] += 1
@@ -189,7 +240,9 @@ def collect(root, monday):
         dict.fromkeys(
             (
                 'sessions stops blocked decide proof review text_only tools results errors '
-                'pre_tool_errors wait_denials token_denials compactions reminders prompts'
+                'pre_tool_errors wait_denials token_denials compactions reminders prompts '
+                'replies question_endings question_tools known_stops decide_stops '
+                'with_decide_questions with_decide_replies without_decide_questions without_decide_replies'
             ).split(),
             0,
         )
@@ -218,6 +271,17 @@ def rate(part, total):
 def summary(counts):
     return [
         ('Sessions', counts['sessions']),
+        ('Replies ending in ?', rate(counts['question_endings'], counts['replies'])),
+        (
+            '  With Decide',
+            rate(counts['with_decide_questions'], counts['with_decide_replies']),
+        ),
+        (
+            '  Without Decide',
+            rate(counts['without_decide_questions'], counts['without_decide_replies']),
+        ),
+        ('AskUserQuestion calls', counts['question_tools']),
+        ('Stops listing Decide', rate(counts['decide_stops'], counts['known_stops'])),
         ('Stops sent back', rate(counts['blocked'], counts['stops'])),
         (
             'Decide / proof / review',
@@ -253,6 +317,10 @@ def report(data):
     lines.extend(
         [
             '',
+            'Question endings count punctuation on replies with no stop errors.',
+            'They include necessary questions and miss requests phrased as statements.',
+            'Decide comparisons require both review and proof in the stop log.',
+            'AskUserQuestion counts tool calls separately.',
             'A stop can trigger several hooks. Each stop counts once in the rate.',
             'Text-only retries reached another stop without a tool or new prompt.',
             'Judge verdicts count evaluations. A task can have several evaluations.',

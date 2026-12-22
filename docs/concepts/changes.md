@@ -22,12 +22,19 @@ flowchart TD
   T --> U["Dec 14: ks check sends back new lint warnings"]
   U --> V["Dec 22: fewer interruptions and proof tied to the checkout"]
   V --> W["Dec 22: ks weekly compares hook activity across two weeks"]
-  W --> X["Dec 22: agents check authority before acting"]:::check
+  W --> X["Dec 22: agents check authority before acting"]
+  X --> Y["Dec 22: weekly reports count question endings"]:::check
 ```
 
 # Changes, release by release
 
 kagestack changes almost every day, and I kept losing track of why. So each release here says what you or an agent saw before it, what changed, why, and the test behind it. The ideas that tied in a blind test are here too, marked as not shipped, because a failed idea is still worth remembering.
+
+## 0.51.0 · Dec 22 · Compare replies across a hook change
+
+An older session can keep running the retired question filter. Looking only at the install date would mix the two kinds of sessions.
+
+`ks weekly` shows how many unblocked replies ended in a question mark, split by whether the stop log lists Decide. It counts direct `AskUserQuestion` calls separately. The report stores counts only. Read a sample in context before deciding whether questions were necessary.
 
 ## 0.50.0 · Dec 22 · Let requested confirmations through
 

@@ -234,3 +234,124 @@ def test_last_retry_is_stable_when_next_week_arrives(tmp_path):
     )
     live = json.loads(run(tmp_path, '--json').stdout)['weeks'][1]['other']
     assert live['text_only'] == live['stops'] == 1
+
+
+def reply(text):
+    return message('assistant', [{'type': 'text', 'text': text}])
+
+
+def test_count_question_endings_only_on_unblocked_replies(tmp_path):
+    write(
+        tmp_path,
+        'project/chat.jsonl',
+        [
+            reply('Private approval?'),
+            stop('old', 'Your reply offers a routine step'),
+            reply('Finished.'),
+            stop('final'),
+            reply('Intermediate?'),
+            message('assistant', [{'type': 'tool_use', 'name': 'AskUserQuestion'}]),
+            stop('tool'),
+            reply('**Ready for private review?**\n'),
+            stop('ask'),
+            stop('ask'),
+            reply('Stale?'),
+            message('user', 'new request'),
+            stop('empty'),
+            reply('Blocked by another hook?'),
+            stop('external', 'other hook failed'),
+            reply('Confirmed？'),
+            stop('wide'),
+        ],
+    )
+    result = run(tmp_path, '--json')
+    assert 'private' not in result.stdout.lower()
+    live = json.loads(result.stdout)['weeks'][1]['other']
+    assert live['replies'] == 3
+    assert live['question_endings'] == 2
+    assert live['question_tools'] == 1
+    assert '2/3 (66.7%)' in run(tmp_path).stdout
+
+
+def test_reply_is_counted_in_week_of_stop(tmp_path):
+    write(
+        tmp_path,
+        'project/chat.jsonl',
+        [
+            dict(reply('Which sample?'), timestamp='2026-12-13T18:29:59Z'),
+            stop('next'),
+        ],
+    )
+    previous, current = json.loads(run(tmp_path, '--json').stdout)['weeks']
+    assert previous['other']['replies'] == 0
+    assert current['other']['question_endings'] == 1
+
+
+def test_mixed_stop_hooks_are_measured_from_the_event(tmp_path):
+    def hooked(uid, *scripts):
+        commands = [
+            {'command': f'python3 "${{CLAUDE_PLUGIN_ROOT}}/hooks/{script}.py"'}
+            for script in scripts
+        ]
+        return dict(stop(uid), hookInfos=commands)
+
+    write(
+        tmp_path,
+        'project/mixed.jsonl',
+        [
+            reply('Ready?'),
+            hooked('legacy', 'review', 'proof', 'decide'),
+            reply('Finished.'),
+            hooked('latest', 'review', 'proof'),
+            reply('Other plugin?'),
+            hooked('other', 'decide'),
+            reply('Partial?'),
+            dict(stop('partial'), hookInfos=[None, {'command': 3}]),
+            reply('Blocked?'),
+            dict(hooked('halted', 'review', 'proof'), preventedContinuation=True),
+        ],
+    )
+    live = json.loads(run(tmp_path, '--json').stdout)['weeks'][1]['other']
+    assert live['replies'] == 4
+    assert live['question_endings'] == 3
+    assert live['known_stops'] == 3
+    assert live['decide_stops'] == 1
+    assert live['with_decide_replies'] == live['with_decide_questions'] == 1
+    assert live['without_decide_replies'] == 1
+    assert live['without_decide_questions'] == 0
+
+
+def test_incomplete_hook_lists_do_not_establish_absence(tmp_path):
+    infos = [
+        {'command': f'python3 "${{CLAUDE_PLUGIN_ROOT}}/hooks/{hook}.py"'}
+        for hook in ('review', 'proof')
+    ]
+    write(
+        tmp_path,
+        'project/chat.jsonl',
+        [
+            reply('Ready?'),
+            dict(stop('a'), hookCount=3, hookInfos=infos),
+        ],
+    )
+    live = json.loads(run(tmp_path, '--json').stdout)['weeks'][1]['other']
+    assert live['replies'] == 1
+    assert live['known_stops'] == live['without_decide_replies'] == 0
+
+
+def test_skipped_events_do_not_carry_a_question_into_an_empty_stop(tmp_path):
+    write(
+        tmp_path,
+        'project/chat.jsonl',
+        [
+            reply('First?'),
+            dict(stop('bad'), hookErrors=4),
+            stop('empty'),
+            reply('Second?'),
+            stop('no-date', timestamp=None),
+            stop('empty2'),
+        ],
+    )
+    live = json.loads(run(tmp_path, '--json').stdout)['weeks'][1]['other']
+    assert live['stops'] == 2
+    assert live['replies'] == live['question_endings'] == 0
