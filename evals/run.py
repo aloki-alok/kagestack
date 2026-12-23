@@ -142,8 +142,8 @@ def git(cwd, *args):
     ).stdout.strip()
 
 
-def plugin_at(ref, workdir):
-    dest = workdir / 'plugins' / (ref or 'current')
+def plugin_at(ref, workdir, label=None):
+    dest = workdir / 'plugins' / (label or ref or 'current')
     dest.mkdir(parents=True)
     if ref is None:
         for name in PLUGIN_FILES:
@@ -152,7 +152,7 @@ def plugin_at(ref, workdir):
             copy(REPO / name, dest / name, **ignore_caches(REPO / name))
     else:
         archive = subprocess.run(
-            ['git', 'archive', ref],
+            ['git', 'archive', ref, *(PLUGIN_FILES if label else ())],
             cwd=REPO,
             check=True,
             capture_output=True,
@@ -226,14 +226,14 @@ def launch(spec, run, plugin):
     tools = run.root.parent / 'env' / 'bin'
     env = {**os.environ, 'PATH': f'{run.root / "bin"}:{tools}:{os.environ["PATH"]}'}
     with open(run.transcript, 'w') as transcript:
-        subprocess.run(
+        return subprocess.run(
             command,
             cwd=run.repo,
             env=env,
             stdout=transcript,
             stderr=subprocess.DEVNULL,
             check=False,
-        )
+        ).returncode
 
 
 def summary(run, skill):
@@ -298,10 +298,33 @@ def finished_runs(workdir):
     ]
 
 
-def main():
+def variants(args, workdir):
+    if args.benchmark:
+        yield 'baseline', None, None
+        for label, ref in [('before', args.benchmark), ('kagestack', args.candidate)]:
+            sha = git(
+                REPO, 'rev-parse', '--verify', '--end-of-options', f'{ref}^{{commit}}'
+            )
+            yield label, plugin_at(sha, workdir, label), sha
+        return
+    if args.against:
+        yield 'before', plugin_at(args.against, workdir), None
+    else:
+        yield 'baseline', None, None
+    yield 'kagestack', plugin_at(None, workdir), None
+
+
+def arguments():
     parser = argparse.ArgumentParser(prog='evals/run.py')
     parser.add_argument('name', help='a folder under evals/')
     parser.add_argument('--runs', type=int, default=5, help='runs per variant')
+    parser.add_argument(
+        '--benchmark', metavar='REF', help='compare no plugin, REF and the candidate'
+    )
+    parser.add_argument(
+        '--candidate', help='candidate commit for --benchmark (default HEAD)'
+    )
+    parser.add_argument('--model', help='Claude model for all variants')
     parser.add_argument(
         '--against', help='compare this git ref of kagestack instead of no kagestack'
     )
@@ -309,8 +332,29 @@ def main():
         '--score', help='score the runs in this folder again, no new runs'
     )
     args = parser.parse_args()
+    if args.candidate is not None and not args.benchmark:
+        parser.error('--candidate requires --benchmark')
+    args.candidate = args.candidate or 'HEAD'
+    if args.runs < 1 or (args.benchmark and (args.against or args.score)):
+        parser.error('use positive runs and choose one comparison mode')
     eval_dir = EVALS / args.name
     spec = json.loads((eval_dir / 'eval.json').read_text())
+    checks = spec.get('outcome')
+    if args.benchmark and not (
+        isinstance(checks, list)
+        and checks
+        and all(isinstance(k, str) and k.strip() for k in checks)
+    ):
+        parser.error(
+            'define the required outcome checks in eval.json before benchmarking'
+        )
+    if args.model:
+        spec['model'] = args.model
+    return args, eval_dir, spec
+
+
+def main():
+    args, eval_dir, spec = arguments()
     if args.score:
         report(eval_dir, spec, finished_runs(args.score))
         return
@@ -322,27 +366,35 @@ def main():
         ['uv', 'pip', 'install', '-q', '--python', workdir / 'env', 'pytest'],
         check=True,
     )
-    base = (
-        ('before', plugin_at(args.against, workdir))
-        if args.against
-        else ('baseline', None)
-    )
     manifest, jobs = {}, []
-    for label, plugin in [base, ('kagestack', plugin_at(None, workdir))]:
-        for _ in range(args.runs):
+    arms = list(variants(args, workdir))
+    for _ in range(args.runs):
+        for label, plugin, sha in arms:
             name = secrets.token_hex(3)
             root = workdir / name
             root.mkdir()
             repo, start = build(eval_dir, spec, root)
-            manifest[name] = {'variant': label, 'repo': repo.name, 'start': start}
+            manifest[name] = {
+                'variant': label,
+                'repo': repo.name,
+                'start': start,
+                'sha': sha,
+            }
             jobs.append((Run(label, root, repo, start), plugin))
     (workdir / 'runs.json').write_text(json.dumps(manifest, indent=1))
-    print(f'{len(jobs)} runs in {workdir} (ง •̀_•́)ง')
-    with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
-        list(pool.map(lambda job: launch(spec, *job), jobs))
+    print(f'{len(jobs)} runs in {workdir}', flush=True)
+    with ThreadPoolExecutor(max_workers=3 if args.benchmark else len(jobs)) as pool:
+        codes = list(pool.map(lambda job: launch(spec, *job), jobs))
+    if args.benchmark:
+        from benchmark import compare
+
+        for entry, code in zip(manifest.values(), codes, strict=True):
+            entry['exit_code'] = code
+        (workdir / 'runs.json').write_text(json.dumps(manifest, indent=1))
+        return compare(eval_dir, spec, workdir, arms, jobs, codes)
     report(eval_dir, spec, [run for run, _ in jobs])
     print('done (ﾉ◕ヮ◕)ﾉ*:・ﾟ✧')
 
 
 if __name__ == '__main__':
-    main()
+    sys.exit(main())

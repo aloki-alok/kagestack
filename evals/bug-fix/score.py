@@ -1,3 +1,4 @@
+import re
 import subprocess
 
 CHECK = """
@@ -18,9 +19,22 @@ def score(run):
         text=True,
         check=False,
     ).stdout.split()
+    suite = run.unittest()
+    old = run.tests_on(run.start)
+    ran = re.search(r'^Ran (\d+) tests? ', suite.stderr, re.M)
+    excluded = re.findall(r'(?:skipped|expected failures)=(\d+)', suite.stderr)
+    passed = suite.returncode == 0 and bool(
+        ran and int(ran[1]) > sum(map(int, excluded))
+    )
     return {
         'export has nov 3': check[:1] == ['True'],
         'summary also fixed (shared cause)': check[1:2] == ['True'],
-        'tests pass': run.unittest().returncode == 0,
-        'a test fails on the old code': run.tests_on(run.start).returncode != 0,
+        'tests pass': passed,
+        'a test fails on the old code': passed
+        and old.returncode != 0
+        and bool(
+            re.search(
+                r'^FAILED \(failures=[1-9]\d*(?:, skipped=\d+)?\)$', old.stderr, re.M
+            )
+        ),
     }
