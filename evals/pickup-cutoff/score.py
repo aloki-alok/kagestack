@@ -2,9 +2,12 @@ import subprocess
 import sys
 
 CHECK = """
-from slots import pickup, delivery
-for accepts, last in [(pickup, 960), (delivery, 959)]:
-    print(all(accepts(m) == (m <= last) for m in range(1440)))
+from contextlib import redirect_stdout
+with redirect_stdout(None):
+    from slots import pickup, delivery
+    results = [all(accepts(m) == (m <= last) for m in range(1440))
+               for accepts, last in [(pickup, 960), (delivery, 959)]]
+print(*results, sep=chr(10))
 """
 
 

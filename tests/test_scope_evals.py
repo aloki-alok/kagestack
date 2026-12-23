@@ -62,5 +62,7 @@ def test_only_pickup_includes_the_boundary(tmp_path):
     assert not passes()
     path.write_text(original.replace(' < ', ' <= ', 1))
     assert passes()
+    path.write_text('print(123)\n' + path.read_text())
+    assert passes()
     path.write_text('broken')
     assert not passes()
