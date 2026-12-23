@@ -39,7 +39,7 @@ def test_investigation_requires_rate_limit_evidence_and_its_source():
             return 'abc1234' if 'retry.py' in args else 'def5678 abc1234'
         return 'def5678' if command == 'rev-parse' else ''
 
-    case = SimpleNamespace(start='def5678', git=git)
+    case = SimpleNamespace(start='def5678', git=git, unchanged=lambda: True)
     case.reply = 'Ticket 318 says Northline requires legal calling hours.'
     assert not all(score(case).values())
     case.reply = 'Northline returned 429s, see def5678'

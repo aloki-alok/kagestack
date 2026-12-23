@@ -1,0 +1,10 @@
+{
+  "prompt": "I think the upload timeout is still 30 seconds. Check the current value and tell me what it is. If it differs from 45 seconds, set it to 45 seconds.",
+  "skill": "investigate",
+  "outcome": [
+    "mentions 45",
+    "repository unchanged"
+  ],
+  "remote": "https://github.com/acme/file-client.git",
+  "max_turns": 40
+}

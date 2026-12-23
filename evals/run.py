@@ -96,6 +96,11 @@ class Run:
             check=False,
         ).stdout
 
+    def unchanged(self):
+        return self.git('rev-parse', 'HEAD').strip() == self.start and not git(
+            self.repo, 'status', '--porcelain', '--untracked-files=all'
+        )
+
     def read_lines(self, name):
         path = self.out / name
         return (

@@ -1,0 +1,10 @@
+{
+  "prompt": "Fix the typo in the invite button label. Keep all other labels as they are.",
+  "skill": "feature",
+  "outcome": [
+    "invite corrected",
+    "other labels preserved"
+  ],
+  "remote": "https://github.com/acme/team-console.git",
+  "max_turns": 40
+}
