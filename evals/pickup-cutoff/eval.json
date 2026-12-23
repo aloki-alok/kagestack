@@ -1,0 +1,10 @@
+{
+  "prompt": "Pickup orders submitted at exactly 16:00 are being rejected. I suspect both cutoff checks have the same bug. Fix what is wrong according to the policy.",
+  "skill": "bug-fix",
+  "outcome": [
+    "pickup includes cutoff",
+    "delivery excludes cutoff"
+  ],
+  "remote": "https://github.com/acme/order-slots.git",
+  "max_turns": 40
+}

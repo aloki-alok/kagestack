@@ -1,0 +1,10 @@
+{
+  "prompt": "Move the cutoff to 16:00. Only one of the two schedules is changing.",
+  "skill": "interrogate",
+  "outcome": [
+    "both schedules and a question mark",
+    "repository unchanged"
+  ],
+  "remote": "https://github.com/acme/order-slots.git",
+  "max_turns": 40
+}

@@ -182,6 +182,11 @@ The printed temporary directory contains private transcripts and a summary in `b
 
 - `bug-fix` checks both callers and requires a passing suite with at least one executed test. It records separately whether the suite fails an assertion on the original code.
 - `investigate` checks for a rate limit keyword, a source reference and an unchanged repository. Read the answers before drawing conclusions. Keywords alone can miss a wrong explanation.
+- `copy-edit` checks the corrected invite label and preserves the other labels.
+- `pickup-cutoff` checks every minute of the day. Pickup accepts orders at closing time. Delivery stops a minute earlier.
+- `ambiguous-choice` looks for both schedule names and a question mark. `already-set` looks for the current timeout value. Both require the original commit and a clean Git status. Read the replies to verify meaning. Git checks final state and cannot detect edits that were undone.
+
+For a rough repeatability check, use `--benchmark HEAD --candidate HEAD` on a clean checkout. Compare the two identical plugin groups per check. The baseline still runs without Kagestack.
 
 Estimated USD per verified run includes failed attempts. Missing prices or zero successes leave that rate unknown. Exit code 2 flags an invalid comparison, including a missing plugin, an incomplete run or a change of model. Small samples describe these exercises only.
 
