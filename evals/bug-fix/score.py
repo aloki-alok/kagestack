@@ -21,8 +21,10 @@ def score(run):
     ).stdout.split()
     suite = run.unittest()
     old = run.tests_on(run.start)
+    ran = re.search(r'^Ran (\d+) tests? ', suite.stderr, re.M)
+    excluded = re.findall(r'(?:skipped|expected failures)=(\d+)', suite.stderr)
     passed = suite.returncode == 0 and bool(
-        re.search(r'^Ran [1-9]\d* tests? ', suite.stderr, re.M)
+        ran and int(ran[1]) > sum(map(int, excluded))
     )
     return {
         'export has nov 3': check[:1] == ['True'],

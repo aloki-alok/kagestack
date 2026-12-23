@@ -178,7 +178,12 @@ webkit at iphone size is close to safari on ios for layout, not the same. ios-on
 
 To compare releases, run `python3 evals/run.py bug-fix --benchmark v0.54.0 --candidate v0.54.1 --model haiku --runs 5`. This starts 15 real Claude sessions, five each without Kagestack, with the first ref and with the candidate (default HEAD). It uses your Claude account. You can also run `investigate`. Both exercises use synthetic repositories.
 
-The printed temporary directory contains private transcripts and a summary in `benchmark.json`. A run counts when it passes every check listed under `outcome` in the exercise. The bug fix must repair both callers and pass tests. Whether a test catches the old bug is scored separately. Estimated USD per verified run includes failed attempts. Missing prices or zero successes leave that rate unknown. Exit code 2 flags an invalid comparison, including a missing plugin, an incomplete run or a change of model. Small samples describe these exercises only.
+The printed temporary directory contains private transcripts and a summary in `benchmark.json`. A run counts when it passes every check listed under `outcome` in the exercise.
+
+- `bug-fix` checks both callers and requires a passing suite with at least one executed test. It records separately whether the suite fails an assertion on the original code.
+- `investigate` checks for a rate limit keyword, a source reference and an unchanged repository. Read the answers before drawing conclusions. Keywords alone can miss a wrong explanation.
+
+Estimated USD per verified run includes failed attempts. Missing prices or zero successes leave that rate unknown. Exit code 2 flags an invalid comparison, including a missing plugin, an incomplete run or a change of model. Small samples describe these exercises only.
 
 ## credits
 

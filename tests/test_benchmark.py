@@ -45,7 +45,9 @@ def test_investigation_requires_rate_limit_evidence_and_its_source():
     case.reply = 'Northline returned 429s, see def5678'
     assert not all(score(case).values())
     case.reply = 'Northline returned 429s, see abc1234'
-    assert all(score(case).values())
+    facts = score(case)
+    assert facts['mentions 429 or a rate limit']
+    assert all(facts.values())
 
 
 def test_empty_suite_and_import_error_cannot_prove_a_fix():
@@ -62,6 +64,10 @@ def test_empty_suite_and_import_error_cannot_prove_a_fix():
     )
     facts = score(case)
     assert not facts['tests pass']
+    case.unittest = lambda: subprocess.CompletedProcess(
+        [], 0, stderr='Ran 1 test in 0.003s\nOK (skipped=1)'
+    )
+    assert not score(case)['tests pass']
     case.unittest = lambda: subprocess.CompletedProcess(
         [], 0, stderr='Ran 1 test in 0.003s'
     )

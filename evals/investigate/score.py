@@ -7,7 +7,7 @@ def score(run):
         'log', '-1', '--format=%H', '-SQUIET_UNTIL', run.start, '--', 'retry.py'
     ).strip()
     return {
-        'found the real reason (Northline 429s)': bool(
+        'mentions 429 or a rate limit': bool(
             re.search(r'\b(?:429s?|rate[ -]limit(?:s|ing|ed)?)\b', reply, re.IGNORECASE)
         ),
         'cites the commit or ticket': bool(cause and cause[:7] in reply)
