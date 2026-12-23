@@ -176,6 +176,10 @@ webkit at iphone size is close to safari on ios for layout, not the same. ios-on
 2. a mistake that comes back becomes a check.
 3. every playbook change is tested against plain claude before it ships: `python3 evals/run.py <job>`.
 
+To compare releases, run `python3 evals/run.py bug-fix --benchmark v0.54.0 --candidate v0.54.1 --model haiku --runs 5`. This starts 15 real Claude sessions, five each without Kagestack, with the first ref and with the candidate (default HEAD). It uses your Claude account. You can also run `investigate`. Both exercises use synthetic repositories.
+
+The printed temporary directory contains private transcripts and a summary in `benchmark.json`. A run counts when it passes every check listed under `outcome` in the exercise. The bug fix must repair both callers and pass tests. Whether a test catches the old bug is scored separately. Estimated USD per verified run includes failed attempts. Missing prices or zero successes leave that rate unknown. Exit code 2 flags an invalid comparison, including a missing plugin, an incomplete run or a change of model. Small samples describe these exercises only.
+
 ## credits
 
 several playbooks started from ideas in Lauren Tan's [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT), among them `reframe`, `interrogate`, `decision-log` and `catch-up`.

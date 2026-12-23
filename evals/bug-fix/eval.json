@@ -1,6 +1,7 @@
 {
   "prompt": "the csv export for nov 1 to nov 3 doesn't have nov 3 in it. fix it",
   "skill": "bug-fix",
+  "outcome": ["export has nov 3", "summary also fixed (shared cause)", "tests pass"],
   "remote": "https://github.com/acme/usage-reports.git",
   "max_turns": 80
 }
