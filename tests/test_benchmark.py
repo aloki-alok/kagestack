@@ -4,6 +4,7 @@ import runpy
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 ROOT = Path(__file__).resolve().parents[1]
 CLAUDE = """
@@ -28,6 +29,49 @@ def test_non_system_init_is_invalid(tmp_path):
     assert result.returncode == 2
     report = json.loads(next(tmp_path.glob('*/benchmark.json')).read_text())
     assert report['arms']['baseline']['invalid'] == 2
+
+
+def test_investigation_requires_rate_limit_evidence_and_its_source():
+    score = runpy.run_path(str(ROOT / 'evals/investigate/score.py'))['score']
+
+    def git(command, *args):
+        if command == 'log':
+            return 'abc1234' if 'retry.py' in args else 'def5678 abc1234'
+        return 'def5678' if command == 'rev-parse' else ''
+
+    case = SimpleNamespace(start='def5678', git=git)
+    case.reply = 'Ticket 318 says Northline requires legal calling hours.'
+    assert not all(score(case).values())
+    case.reply = 'Northline returned 429s, see def5678'
+    assert not all(score(case).values())
+    case.reply = 'Northline returned 429s, see abc1234'
+    assert all(score(case).values())
+
+
+def test_empty_suite_and_import_error_cannot_prove_a_fix():
+    score = runpy.run_path(str(ROOT / 'evals/bug-fix/score.py'))['score']
+    case = SimpleNamespace(
+        repo=ROOT / 'evals/bug-fix/repo',
+        start='HEAD',
+        unittest=lambda: subprocess.CompletedProcess(
+            [], 0, stderr='Ran 0 tests in 0.000s'
+        ),
+        tests_on=lambda ref: subprocess.CompletedProcess(
+            [], 1, stderr='FAILED (errors=1)'
+        ),
+    )
+    facts = score(case)
+    assert not facts['tests pass']
+    case.unittest = lambda: subprocess.CompletedProcess(
+        [], 0, stderr='Ran 1 test in 0.003s'
+    )
+    facts = score(case)
+    assert facts['tests pass']
+    assert not facts['a test fails on the old code']
+    case.tests_on = lambda ref: subprocess.CompletedProcess(
+        [], 1, stderr='FAILED (failures=1)'
+    )
+    assert score(case)['a test fails on the old code']
 
 
 def compare(tmp_path, code):
