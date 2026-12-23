@@ -97,5 +97,6 @@ def test_missing_cost_is_unknown_and_missing_terminal_event_is_invalid(tmp_path)
     report = json.loads(next(tmp_path.glob('*/benchmark.json')).read_text())
     assert report['arms']['baseline']['invalid'] == 2
     assert report['arms']['before']['verified'] == 2
+    assert report['comparable'] is False
     assert report['arms']['before']['cost_per_verified_usd'] is None
     assert report['arms']['before']['cost_usd'] is None
