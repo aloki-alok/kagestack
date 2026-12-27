@@ -2,6 +2,7 @@ import json
 import os
 import subprocess
 import sys
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -68,6 +69,48 @@ def test_a_description_that_holds_the_history_is_flagged(memory):
     assert_flagged(memory, 'deploy.md', '300')
 
 
+@pytest.mark.parametrize(
+    'text',
+    [
+        GOOD.replace('How the', '>-\n  type: string means the loader.\n\n  How the'),
+        GOOD.replace('How the', '|\n\n  How the'),
+        '\ufeff' + GOOD,
+        GOOD.replace('---\n', '--- \n'),
+        GOOD.replace('\n', '\r\n'),
+        GOOD.replace('metadata:\n  type', 'type'),
+    ],
+    ids=['folded', 'block', 'bom', 'trailing space', 'crlf', 'top-level type'],
+)
+def test_a_valid_note_passes_in_any_yaml_shape(memory, text):
+    (memory / 'deploy.md').write_bytes(text.encode())
+
+    result = ks_memory(memory)
+
+    assert (result.returncode, result.stdout) == (0, '')
+
+
+def test_a_long_description_is_flagged_past_a_blank_line(memory):
+    folded = '>-\n  How the site deploys\n\n  ' + 'shipped, ' * 40
+    (memory / 'deploy.md').write_text(NOTE.format(description=folded))
+
+    assert_flagged(memory, 'deploy.md', '300')
+
+
+def test_a_note_that_is_not_text_does_not_hide_other_findings(memory):
+    (memory / 'binary.md').write_bytes(b'\xff\xfe')
+    (memory / 'folder.md').mkdir()
+    (memory / 'old.md').write_text('no frontmatter\n')
+
+    assert_flagged(memory, 'binary.md: is not UTF-8 text', 'old.md')
+
+
+def test_a_folder_without_notes_is_an_error(tmp_path):
+    result = ks_memory(tmp_path)
+
+    assert result.returncode == 2
+    assert 'no notes' in result.stdout
+
+
 def test_an_unknown_type_is_flagged(memory):
     (memory / 'deploy.md').write_text(GOOD.replace('type: project', 'type: misc'))
 
@@ -78,6 +121,43 @@ def test_an_index_link_to_a_missing_note_is_flagged(memory):
     (memory / 'MEMORY.md').write_text('- [Gone](gone.md): moved\n')
 
     assert_flagged(memory, 'MEMORY.md:1', 'gone.md')
+
+
+@pytest.mark.parametrize('link', ['./gone.md', 'gone.md#state', 'sub/gone.md'])
+def test_a_broken_link_is_flagged_in_any_form(memory, link):
+    (memory / 'MEMORY.md').write_text(f'- [Gone]({link}): moved\n')
+
+    assert_flagged(memory, 'MEMORY.md:1', 'gone.md')
+
+
+@pytest.mark.parametrize(
+    'text',
+    [
+        'Write `[Title](file.md)`\n',
+        '```\n[Title](file.md)\n```\n',
+        '<!-- [Title](file.md) -->\n',
+        '[Notes](https://example.com/file.md)\n',
+    ],
+)
+def test_an_example_or_web_link_is_not_a_broken_link(memory, text):
+    (memory / 'MEMORY.md').write_text(text)
+
+    assert ks_memory(memory).returncode == 0
+
+
+def test_an_index_past_the_lines_that_load_is_flagged(memory):
+    (memory / 'MEMORY.md').write_text('- rule\n' * 200)
+    assert ks_memory(memory).returncode == 0
+
+    (memory / 'MEMORY.md').write_text('- rule\n' * 201)
+
+    assert_flagged(memory, 'MEMORY.md', '201 lines', '200')
+
+
+def test_an_index_cannot_raise_the_limit_past_what_loads(memory):
+    (memory / 'MEMORY.md').write_text('Limit: 90 KB\n' + 'x' * 25_000 + '\n')
+
+    assert_flagged(memory, 'MEMORY.md', '24 KB')
 
 
 def test_an_index_too_big_to_load_is_flagged(memory):
@@ -115,6 +195,31 @@ def test_live_rows_need_a_date_that_has_not_passed(memory):
     assert result.returncode == 1
     flagged = [line.split(': ')[0] for line in result.stdout.splitlines()]
     assert flagged == ['MEMORY.md:2', 'MEMORY.md:3', 'MEMORY.md:5']
+
+
+def test_a_row_is_due_the_day_after_its_date(memory):
+    today = date.today()
+    (memory / 'MEMORY.md').write_text(live(f'- mail (until {today})'))
+    assert ks_memory(memory).returncode == 0
+
+    yesterday = today - timedelta(days=1)
+    (memory / 'MEMORY.md').write_text(live(f'- mail (until {yesterday})'))
+
+    assert_flagged(memory, 'MEMORY.md:2')
+
+
+@pytest.mark.parametrize(
+    'text',
+    [
+        '## Live Now\n- hole\n',
+        '## Live now\n### Risky\n- hole\n',
+        '## Live now\n* hole\n',
+    ],
+)
+def test_an_undated_live_row_is_flagged_in_any_form(memory, text):
+    (memory / 'MEMORY.md').write_text(text)
+
+    assert_flagged(memory, 'MEMORY.md', 'until')
 
 
 def test_live_rows_stop_at_ten(memory):
