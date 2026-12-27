@@ -110,6 +110,7 @@ def test_long_commands_are_checked_in_well_under_a_second():
         '(gh pr checks ' * 3_500,
         '(gh -R a pr checks ' * 2_500,
         'then gh pr checks ' * 2_800,
+        'for i in 1; do' + '\n' * 50_000,
     )
 
     started = time.monotonic()
@@ -242,6 +243,15 @@ def test_loop_with_no_known_end_is_sent_back():
     assert denied(run('for f in *.log; do sleep 1; done'))
     assert denied(run('for f in "$@"; do sleep 1; done'))
     assert denied(run('for i in 1 2; do sleep $wait; done'))
+    assert denied(run('for f in a "$@"; do sleep 1; done'))
+    assert denied(run('for i in x "$(seq 1 500)"; do sleep 1; done'))
+    assert denied(run('for i in 1 2 3 4; do sleep 1"0"; done'))
+
+
+def test_short_loops_that_add_up_are_sent_back():
+    loop = 'for i in 1 2 3 4 5; do sleep 4; done'
+    assert run(loop) == ''
+    assert denied(run(f'{loop}; {loop}'))
 
 
 def test_short_loop_does_not_hide_another_wait():

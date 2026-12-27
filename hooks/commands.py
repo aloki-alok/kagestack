@@ -20,7 +20,8 @@ def read_rules(path):
 
 
 def replacements(command, rules):
-    commands = COMMAND_BREAK.split(code_only(without_heredoc_bodies(command)))
+    code = code_only(without_heredoc_bodies(command))
+    commands = [part.lstrip() for part in COMMAND_BREAK.split(code)]
     return [instead for listed, instead in rules if any(map(listed.match, commands))]
 
 

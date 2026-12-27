@@ -3,8 +3,8 @@ import re
 COMMAND_BREAK = re.compile(r'[;&|(){}`\n]')
 
 PREFIXES = (
-    r'[ \t]*((if|elif|then|else|do|while|until|!|sudo|time|env|exec|command|nice|nohup'
-    r'|timeout[ \t]+\S+|\w+=\S*)[ \t]+)*'
+    r'[ \t]*((if|elif|then|else|do|while|until|!|sudo|time|env|exec|command|nohup'
+    r'|nice([ \t]+-n[ \t]*\d+)?|timeout[ \t]+\S+|\w+=\S*)[ \t]+)*'
 )
 
 SHELL_STRING = re.compile(
@@ -12,6 +12,8 @@ SHELL_STRING = re.compile(
 )
 
 HEREDOC_START = re.compile(r'<<-?[ \t]*([\'"]?)([A-Za-z_]\w*)\1')
+
+QUOTED = '\0'
 
 COMMENT_MAY_START_AFTER = ' \t\n;&|('
 
@@ -46,7 +48,7 @@ def code_only(command):
             char == '#' and (not kept or kept[-1] in COMMENT_MAY_START_AFTER)
         ):
             open_quote = char
-            kept.append(' ')
+            kept.append(' ' if char == '#' else QUOTED)
         else:
             kept.append(char)
     return ''.join(kept)

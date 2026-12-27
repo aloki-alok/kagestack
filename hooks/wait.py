@@ -36,12 +36,14 @@ COMMAND_AND_END = re.compile(r'([^;&|(){}`\n]*)(&&|[;&|(){}`\n]|$)')
 
 COUNTED_LOOP = re.compile(
     r'\bfor[ \t]+\w+[ \t]+in[ \t]+(?P<items>[^;\n]*)[;\n]\s*do\b'
-    r'(?P<body>(?:(?!\b(?:for|while|until|do|done)\b)[\s\S])*)[;\n]\s*done\b'
+    r'(?P<body>(?:(?!\b(?:for|while|until|do|done)\b)[\s\S])*)\bdone\b'
 )
 
 COUNT = re.compile(r'\$\(seq[ \t]+(?:1[ \t]+)?(\d+)\)[ \t]*|\{1\.\.(\d+)\}[ \t]*')
 
 PLAIN_WORDS = re.compile(r'[\w./:-]+(?:[ \t]+[\w./:-]+)*[ \t]*')
+
+CLOSED = re.compile(r'[;\n]\s*$')
 
 LOOP_BODY = re.compile(r'\bdo\b')
 
@@ -55,18 +57,21 @@ def rounds(items):
     return len(items.split()) if PLAIN_WORDS.fullmatch(items) else None
 
 
-def ends_soon(loop):
+def seconds_slept(loop):
     times = rounds(loop['items'])
     sleeps = SLEEP_WORD.findall(loop['body'])
-    if not times or not sleeps or not all(amount for amount, _ in sleeps):
-        return False
-    slept = sum(float(amount) * SECONDS_PER_UNIT[unit] for amount, unit in sleeps)
-    return times * slept < SHORTEST_BLOCKED_SLEEP
+    closed = CLOSED.search(loop['body'][-200:])
+    if not times or not closed or not sleeps or not all(sleep[0] for sleep in sleeps):
+        return float('inf')
+    return times * sum(
+        float(amount) * SECONDS_PER_UNIT[unit] for amount, unit in sleeps
+    )
 
 
 def every_loop_ends_soon(code):
-    rest = COUNTED_LOOP.sub(lambda loop: ' ' if ends_soon(loop) else loop[0], code)
-    return not LOOP_BODY.search(rest)
+    slept = sum(map(seconds_slept, COUNTED_LOOP.finditer(code)))
+    rest = COUNTED_LOOP.sub(' ', code)
+    return slept < SHORTEST_BLOCKED_SLEEP and not LOOP_BODY.search(rest)
 
 
 def sleeps_in_a_loop(command):

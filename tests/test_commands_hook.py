@@ -51,6 +51,7 @@ def test_a_listed_command_is_found_anywhere_in_the_line(tmp_path):
         'cd app && npx tsc --noEmit',
         '(cd app; tsc) | head',
         'CI=1 time npx tsc',
+        'nice -n 10 npx tsc',
         'nohup npx tsc > out.log 2>&1 &',
         'TOKEN="a b" npx tsc',
         'if npx tsc; then echo ok; fi',
@@ -62,6 +63,7 @@ def test_a_listed_command_is_found_anywhere_in_the_line(tmp_path):
 def test_the_replacement_and_mentions_run(tmp_path):
     for command in (
         'mac-heavy-run npx tsc --noEmit',
+        '"$HOME/bin/mac-heavy-run" npx tsc',
         'npx next dev -p 3000',
         'git commit -m "stop; npx tsc on the Mac"',
         "cat > notes.md <<'EOF'\nnpx tsc\nEOF",
