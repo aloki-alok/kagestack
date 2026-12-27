@@ -29,11 +29,20 @@ flowchart TD
   AA --> AB["Dec 23: separate interruptions from prompts"]
   AB --> AC["Dec 23: coordinate review notifications"]
   AC --> AD["Dec 27: long sleeps go to the background"]:::check
+  AD --> AE["Dec 27: a bug gets its check the first time"]
 ```
 
 # Changes, release by release
 
 kagestack changes almost every day, and I kept losing track of why. So each release here says what you or an agent saw before it, what changed, why, and the test behind it. The ideas that tied in a blind test are here too, marked as not shipped, because a failed idea is still worth remembering.
+
+## 0.55.0 · Dec 27 · A bug gets its check the first time
+
+The `bug-fix` playbook used to add a check only when the same kind of bug came back. So a person had to catch it twice. Now, if new code could repeat the mistake, the first fix adds the earliest check that covers every such place, and shows it failing on the mistake. A one-off bug still gets a small fix: in the test, one changed line plus a short test, about 10 added lines against 3 before.
+
+In a blind test, new code with the same mistake was caught in 38 of 40 tries, against 26 of 40 before. Most of that gap came from one task, a search that built its SQL from text. On the other, an invoice date bug, the lead in the first round was gone in the repeat. The [results](https://github.com/aloki-alok/kagestack/blob/main/evals/RESULTS.md) list both. On the search task, the new checks also rejected one safe query in every run, and so did nearly all the old ones.
+
+The idea is from [Addy Osmani](https://x.com/addyosmani/status/2137071457217786299) and [Lauren Tan](https://x.com/poteto/status/2134680206749352047): when you correct an agent, ask it to shift left.
 
 ## 0.54.2 · Dec 27 · Long sleeps go to the background
 

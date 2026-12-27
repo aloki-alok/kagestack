@@ -173,10 +173,10 @@ webkit at iphone size is close to safari on ios for layout, not the same. ios-on
 ## how it stays honest
 
 1. highest level that works: structure, then a check, then a test. prose is last.
-2. a mistake that comes back becomes a check.
+2. a mistake new code could repeat becomes a check.
 3. every playbook change is tested against plain claude before it ships: `python3 evals/run.py <job>`.
 
-To compare releases, run `python3 evals/run.py bug-fix --benchmark v0.54.0 --candidate v0.54.2 --model haiku --runs 5`. This starts 15 real Claude sessions, five each without Kagestack, with the first ref and with the candidate (default HEAD). It uses your Claude account. You can also run `investigate`. Both exercises use synthetic repositories.
+To compare releases, run `python3 evals/run.py bug-fix --benchmark v0.54.0 --candidate v0.55.0 --model haiku --runs 5`. This starts 15 real Claude sessions, five each without Kagestack, with the first ref and with the candidate (default HEAD). It uses your Claude account. You can also run `investigate`. Both exercises use synthetic repositories.
 
 The printed temporary directory contains private transcripts and a summary in `benchmark.json`. A run counts when it passes every check listed under `outcome` in the exercise.
 
