@@ -31,7 +31,7 @@ SLEEP_COMMAND = re.compile(
 
 REDIRECT = re.compile(r'&>{1,2}[ \t]*[^\s;&|]+|\d?>{1,2}(?:&\d|[ \t]*[^\s;&|]+)')
 
-COMMAND_END = re.compile(r'(&&|[;&|(){}`\n])')
+COMMAND_AND_END = re.compile(r'([^;&|(){}`\n]*)(&&|[;&|(){}`\n]|$)')
 
 SHELL_STRING = re.compile(
     r'\b(?:ba|z|da)?sh[ \t]+-[a-z]*c[ \t]+(?:\'([^\']*)\'|"((?:[^"\\]|\\.)*)")'
@@ -89,8 +89,7 @@ def code_only(command):
 
 
 def sleeps_too_long(code):
-    pieces = [*COMMAND_END.split(REDIRECT.sub('', code)), '']
-    for command, end in zip(pieces[::2], pieces[1::2], strict=True):
+    for command, end in COMMAND_AND_END.findall(REDIRECT.sub('', code)):
         slept = SLEEP_COMMAND.match(command)
         if not slept or end == '&':
             continue
