@@ -19,8 +19,8 @@ Read `${CLAUDE_PLUGIN_ROOT}/src/ks/principles.md` before step 1.
 5. **Commit red before green.** The failing test lands in its own commit, then the fix.
    If the bug has an issue, name the branch `<n>-<slug>` and put `#<n>` in each commit body. With no issue, leave the number out.
 6. **Shift left.** Ask what could have caught this before a person did. If the next new endpoint, caller or file could repeat the mistake, add the earliest check that covers all of them, this first time, in the same PR: a structure that makes it impossible, then a type, then a lint rule, then a test that finds every case by itself. Hook it into a command the repo already runs.
-   Then delete any doc line that only asked people to remember the rule.
-   Done when the check fails with the fix undone, fails on a new case written the wrong way, and passes on the fixed code. If the mistake can't recur or is a matter of taste, say so and add no check.
+   If the check now covers everything a doc line asks people to remember, delete that line. Keep a line it covers only in part.
+   Done when the check fails with the fix undone, passes on the fixed code, and a new case written the wrong way either fails it or, with a structure, comes out right. If the mistake can't recur or is a matter of taste, say so and add no check.
 
 ## Symptom fixes
 
