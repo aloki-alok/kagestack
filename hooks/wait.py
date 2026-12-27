@@ -11,10 +11,13 @@ PR_WATCH = re.compile(r'\bks[ \t]+pr-watch\b')
 
 COMMAND_BREAK = re.compile(r'[;&|(){}`\n]')
 
-WATCH_COMMAND = re.compile(
+PREFIXES = (
     r'[ \t]*((if|elif|then|else|do|while|until|!|sudo|time|env|exec|command|nice'
     r'|timeout[ \t]+\S+|\w+=\S*)[ \t]+)*'
-    r'(watch[ \t]|gh[ \t]+((-R|--repo)[ \t=]+\S+[ \t]+)?'
+)
+
+WATCH_COMMAND = re.compile(
+    PREFIXES + r'(watch[ \t]|gh[ \t]+((-R|--repo)[ \t=]+\S+[ \t]+)?'
     r'(run[ \t]+watch\b|pr[ \t]+checks\b.*[ \t](--watch|-w)\b))'
 )
 
@@ -22,7 +25,13 @@ SHORTEST_BLOCKED_SLEEP = 30
 
 SECONDS_PER_UNIT = {'': 1, 's': 1, 'm': 60, 'h': 3600, 'd': 86400}
 
-SLEEP_COMMAND = re.compile(r'[ \t]*sleep[ \t]+(\d+(?:\.\d+)?)([smhd]?)[ \t]*$')
+SLEEP_COMMAND = re.compile(
+    PREFIXES + r'sleep[ \t]+(?P<amount>\d+(?:\.\d+)?)(?P<unit>[smhd]?)[ \t]*$'
+)
+
+REDIRECT = re.compile(r'&>{1,2}[ \t]*[^\s;&|]+|\d?>{1,2}(?:&\d|[ \t]*[^\s;&|]+)')
+
+COMMAND_END = re.compile(r'(&&|[;&|(){}`\n])')
 
 SHELL_STRING = re.compile(
     r'\b(?:ba|z|da)?sh[ \t]+-[a-z]*c[ \t]+(?:\'([^\']*)\'|"((?:[^"\\]|\\.)*)")'
@@ -79,12 +88,17 @@ def code_only(command):
     return ''.join(kept)
 
 
-def sleeps_too_long(command):
-    slept = SLEEP_COMMAND.match(command)
-    if not slept:
-        return False
-    amount, unit = slept.groups()
-    return float(amount) * SECONDS_PER_UNIT[unit] >= SHORTEST_BLOCKED_SLEEP
+def sleeps_too_long(code):
+    pieces = [*COMMAND_END.split(REDIRECT.sub('', code)), '']
+    for command, end in zip(pieces[::2], pieces[1::2], strict=True):
+        slept = SLEEP_COMMAND.match(command)
+        if not slept or end == '&':
+            continue
+        if float(slept['amount']) * SECONDS_PER_UNIT[slept['unit']] >= (
+            SHORTEST_BLOCKED_SLEEP
+        ):
+            return True
+    return False
 
 
 def waits(command, in_subagent):
@@ -95,7 +109,7 @@ def waits(command, in_subagent):
         sleeps_in_a_loop(code)
         or any(map(WATCH_COMMAND.match, commands))
         or any(map(PR_WATCH.search, commands))
-        or (not in_subagent and any(map(sleeps_too_long, commands)))
+        or (not in_subagent and sleeps_too_long(code))
     ):
         return True
     return any(

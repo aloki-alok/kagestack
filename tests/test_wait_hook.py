@@ -204,3 +204,16 @@ def test_quoted_or_written_long_sleep_runs():
 def test_subagent_may_sleep_for_its_own_task_but_not_loop():
     assert run('sleep 170; cat task.output', agent_id='a1') == ''
     assert denied(run(POLL_LOOP, agent_id='a1'))
+
+
+def test_long_sleep_behind_a_redirect_or_prefix_is_sent_back():
+    assert denied(run('sleep 330 > /dev/null; tail -3 b.log'))
+    assert denied(run('sleep 330 2>&1 && tail -3 b.log'))
+    assert denied(run('if true; then sleep 330; fi'))
+    assert denied(run('time sleep 60'))
+
+
+def test_sleep_that_does_not_hold_the_shell_runs():
+    assert run('sleep 60 & echo started') == ''
+    assert run('sleep 60 > /dev/null 2>&1 &') == ''
+    assert run('echo sleep 60') == ''
