@@ -29,7 +29,7 @@ SLEEP_COMMAND = re.compile(
     PREFIXES + r'sleep[ \t]+(?P<amount>\d+(?:\.\d+)?)(?P<unit>[smhd]?)[ \t]*$'
 )
 
-REDIRECT = re.compile(r'&>{1,2}[ \t]*[^\s;&|]+|\d?>{1,2}(?:&\d|[ \t]*[^\s;&|]+)')
+REDIRECT = re.compile(r'&>{1,2}[ \t]*[^\s;&|<>]*|\d?>{1,2}(?:&\d|[ \t]*[^\s;&|<>]*)')
 
 COMMAND_AND_END = re.compile(r'([^;&|(){}`\n]*)(&&|[;&|(){}`\n]|$)')
 

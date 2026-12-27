@@ -209,6 +209,8 @@ def test_subagent_may_sleep_for_its_own_task_but_not_loop():
 def test_long_sleep_behind_a_redirect_or_prefix_is_sent_back():
     assert denied(run('sleep 330 > /dev/null; tail -3 b.log'))
     assert denied(run('sleep 330 2>&1 && tail -3 b.log'))
+    assert denied(run('sleep 330 > "$log"; tail b.log'))
+    assert denied(run('sleep 330 >"out.txt" 2>&1; tail b.log'))
     assert denied(run('if true; then sleep 330; fi'))
     assert denied(run('time sleep 60'))
 
