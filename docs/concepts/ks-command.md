@@ -28,6 +28,7 @@ Install it with `uv tool install git+https://github.com/aloki-alok/kagestack`.
 ## Helpers
 
 - `ks stuck` lists your open pull requests that can't move and your open sprints, with the reason and who moves each one next: an agent or a person. `--org <name>` covers a whole org.
+- `ks memory <folder>` checks that agents can find and trust the notes in a memory folder. Each note needs a description of 20 to 300 characters and a known type. `MEMORY.md` must fit in the 24 KB and 200 lines that load at the start of a session, and its links must open. A `Limit: 12 KB` line in it sets a lower limit. If it has a `## Live now` section, that holds at most 10 rows, each with a date to check it again: `(until 2027-01-07)`. A passed date is reported.
 - `ks tools` names faster, maintained replacements for old dev tools, such as ruff for flake8.
 - `ks screens <url or file>` screenshots a page on phones, a tablet and desktops in Chromium, WebKit and Firefox, and lists sideways scroll, page errors and console errors.
 - `ks package` copies the playbooks to `.agents/skills`, for Codex and OpenCode.

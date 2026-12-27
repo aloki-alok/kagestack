@@ -30,11 +30,18 @@ flowchart TD
   AB --> AC["Dec 23: coordinate review notifications"]
   AC --> AD["Dec 27: long sleeps go to the background"]:::check
   AD --> AE["Dec 27: a bug gets its check the first time"]
+  AE --> AF["Dec 28: memory notes get a check"]:::check
 ```
 
 # Changes, release by release
 
 kagestack changes almost every day, and I kept losing track of why. So each release here says what you or an agent saw before it, what changed, why, and the test behind it. The ideas that tied in a blind test are here too, marked as not shipped, because a failed idea is still worth remembering.
+
+## 0.56.0 · Dec 28 · Memory notes get a check
+
+My `MEMORY.md` had grown past the size Claude Code loads, so the last four rules in it were cut off. Trimming it by hand would only last until the next busy week. Now an agent that saves a memory note gets it back if a search would miss it, and `ks memory <folder>` checks the whole folder. The index has a size limit, its links must open, and dated rows are reported once their day passes.
+
+On my 748 notes, the first run found 14 descriptions that had turned into histories. In a blind test of 14 questions, agents with a 6.7 KB index of rules plus a search hint answered all of them, the same as with the 24.9 KB list. The questions were too easy to rank the two, so take that as "no worse here".
 
 ## 0.55.0 · Dec 27 · A bug gets its check the first time
 

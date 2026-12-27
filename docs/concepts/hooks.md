@@ -46,6 +46,8 @@ A command that waits in the foreground is sent back before it runs. That means a
 
 An edit that adds a code comment, skips a test, or grows a function past 60 lines is sent back. The agent puts the reason in a name, a test or the commit message instead. `ks check` applies the same rule to a whole branch.
 
+An edit to a note in Claude Code's memory folder gets the memory check instead. The note is sent back if a search would miss it: no description, one under 20 or over 300 characters, or an unknown type. The folder's `MEMORY.md` is checked at the same time. See [`ks memory`](ks-command.md#helpers). Notes written from the shell skip this check until the next edit of that note.
+
 ## When a turn ends
 
 The review and proof hooks check new commits. See [How work gets reviewed](review.md). The old question filter is retired. Historical Decide counts still appear in `ks weekly`. A zero there cannot tell you how often the agent asked a question.

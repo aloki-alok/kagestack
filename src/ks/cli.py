@@ -6,6 +6,9 @@ import sys
 from ks.check import LintCommandError, check, ci
 from ks.doctor import doctor
 from ks.githook import git_hook
+from ks.memory import SUMMARY as MEMORY_SUMMARY
+from ks.memory import add_arguments as add_memory_arguments
+from ks.memory import memory
 from ks.package import package
 from ks.proof import REVIEWED_SUMMARY, add_reviewed_arguments, proof, reviewed
 from ks.proof import SUMMARY as PROOF_SUMMARY
@@ -80,6 +83,7 @@ def add_commands(command):
         package,
         'write the playbooks to .agents/skills for codex and opencode',
     ).add_argument('--check', action='store_true', help='fail if they are stale')
+    add_memory_arguments(command('memory', memory, MEMORY_SUMMARY))
     add_stuck_arguments(command('stuck', stuck, STUCK_SUMMARY))
     add_weekly_arguments(
         command('weekly', weekly, 'compare two weeks of local Claude sessions')
