@@ -219,3 +219,34 @@ def test_sleep_that_does_not_hold_the_shell_runs():
     assert run('sleep 60 & echo started') == ''
     assert run('sleep 60 > /dev/null 2>&1 &') == ''
     assert run('echo sleep 60') == ''
+
+
+def test_loop_that_ends_within_thirty_seconds_runs():
+    check = 'curl -sf localhost:3000 && break'
+    assert run(f'for i in $(seq 1 20); do {check}; sleep 1; done') == ''
+    assert run(f'for i in $(seq 9); do {check}; sleep 3; done; cat out.log') == ''
+    assert run(f'for i in {{1..5}}; do {check}; sleep 5; done') == ''
+    assert run(f'for i in 1 2 3 4 5; do\n  {check}\n  sleep 2\ndone') == ''
+    assert run(f"bash -c 'for i in 1 2 3; do {check}; sleep 1; done'") == ''
+
+
+def test_loop_that_can_pass_thirty_seconds_is_sent_back():
+    check = 'curl -sf localhost:3000 && break'
+    assert denied(run(f'for i in $(seq 1 30); do {check}; sleep 1; done'))
+    assert denied(run(f'for i in {{1..10}}; do {check}; sleep 2; sleep 1; done'))
+    assert denied(run(f'for i in 1 2 3; do {check}; sleep 1m; done'))
+
+
+def test_loop_with_no_known_end_is_sent_back():
+    assert denied(run('for f in $files; do sleep 1; done'))
+    assert denied(run('for f in *.log; do sleep 1; done'))
+    assert denied(run('for f in "$@"; do sleep 1; done'))
+    assert denied(run('for i in 1 2; do sleep $wait; done'))
+
+
+def test_short_loop_does_not_hide_another_wait():
+    short = 'for i in 1 2 3; do sleep 1; done'
+    assert denied(run(f'{short}; until test -f done.txt; do sleep 1; done'))
+    assert denied(run(f'{short}; gh run watch 1'))
+    assert denied(run(f'while true; do {short}; done'))
+    assert denied(run('for i in 1 2; do while true; do sleep 1; done; done'))

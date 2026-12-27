@@ -3,18 +3,19 @@ import os
 import re
 import sys
 
+from shell import (
+    COMMAND_BREAK,
+    PREFIXES,
+    SHELL_STRING,
+    code_only,
+    without_heredoc_bodies,
+)
+
 SLEEP_LOOP_WORDS = [
     re.compile(rf'\b{word}\b') for word in ('(for|while|until)', 'do', 'sleep', 'done')
 ]
 
 PR_WATCH = re.compile(r'\bks[ \t]+pr-watch\b')
-
-COMMAND_BREAK = re.compile(r'[;&|(){}`\n]')
-
-PREFIXES = (
-    r'[ \t]*((if|elif|then|else|do|while|until|!|sudo|time|env|exec|command|nice'
-    r'|timeout[ \t]+\S+|\w+=\S*)[ \t]+)*'
-)
 
 WATCH_COMMAND = re.compile(
     PREFIXES + r'(watch[ \t]|gh[ \t]+((-R|--repo)[ \t=]+\S+[ \t]+)?'
@@ -33,13 +34,39 @@ REDIRECT = re.compile(r'&>{1,2}[ \t]*[^\s;&|<>]*|\d?>{1,2}(?:&\d|[ \t]*[^\s;&|<>
 
 COMMAND_AND_END = re.compile(r'([^;&|(){}`\n]*)(&&|[;&|(){}`\n]|$)')
 
-SHELL_STRING = re.compile(
-    r'\b(?:ba|z|da)?sh[ \t]+-[a-z]*c[ \t]+(?:\'([^\']*)\'|"((?:[^"\\]|\\.)*)")'
+COUNTED_LOOP = re.compile(
+    r'\bfor[ \t]+\w+[ \t]+in[ \t]+(?P<items>[^;\n]*)[;\n]\s*do\b'
+    r'(?P<body>(?:(?!\b(?:for|while|until|do|done)\b)[\s\S])*)[;\n]\s*done\b'
 )
 
-HEREDOC_START = re.compile(r'<<-?[ \t]*([\'"]?)([A-Za-z_]\w*)\1')
+COUNT = re.compile(r'\$\(seq[ \t]+(?:1[ \t]+)?(\d+)\)[ \t]*|\{1\.\.(\d+)\}[ \t]*')
 
-COMMENT_MAY_START_AFTER = ' \t\n;&|('
+PLAIN_WORDS = re.compile(r'[\w./:-]+(?:[ \t]+[\w./:-]+)*[ \t]*')
+
+LOOP_BODY = re.compile(r'\bdo\b')
+
+SLEEP_WORD = re.compile(r'\bsleep\b(?:[ \t]+(\d+(?:\.\d+)?)([smhd]?)(?=[\s;&|)]|$))?')
+
+
+def rounds(items):
+    counted = COUNT.fullmatch(items)
+    if counted:
+        return int(counted[1] or counted[2])
+    return len(items.split()) if PLAIN_WORDS.fullmatch(items) else None
+
+
+def ends_soon(loop):
+    times = rounds(loop['items'])
+    sleeps = SLEEP_WORD.findall(loop['body'])
+    if not times or not sleeps or not all(amount for amount, _ in sleeps):
+        return False
+    slept = sum(float(amount) * SECONDS_PER_UNIT[unit] for amount, unit in sleeps)
+    return times * slept < SHORTEST_BLOCKED_SLEEP
+
+
+def every_loop_ends_soon(code):
+    rest = COUNTED_LOOP.sub(lambda loop: ' ' if ends_soon(loop) else loop[0], code)
+    return not LOOP_BODY.search(rest)
 
 
 def sleeps_in_a_loop(command):
@@ -50,42 +77,6 @@ def sleeps_in_a_loop(command):
             return False
         position = found.end()
     return True
-
-
-def without_heredoc_bodies(command):
-    kept, closing = [], None
-    for line in command.split('\n'):
-        if closing:
-            closing = None if line.strip() == closing else closing
-            continue
-        kept.append(line)
-        opened = HEREDOC_START.search(line.replace('<<<', ' '))
-        closing = opened.group(2) if opened else None
-    return '\n'.join(kept)
-
-
-def code_only(command):
-    kept, open_quote, escaped = [], None, False
-    for char in command:
-        if escaped:
-            escaped = False
-        elif open_quote == '#':
-            if char == '\n':
-                open_quote = None
-                kept.append(char)
-        elif open_quote:
-            escaped = char == '\\' and open_quote == '"'
-            open_quote = None if char == open_quote else open_quote
-        elif char == '\\':
-            escaped = True
-        elif char in '\'"' or (
-            char == '#' and (not kept or kept[-1] in COMMENT_MAY_START_AFTER)
-        ):
-            open_quote = char
-            kept.append(' ')
-        else:
-            kept.append(char)
-    return ''.join(kept)
 
 
 def sleeps_too_long(code):
@@ -105,7 +96,7 @@ def waits(command, in_subagent):
     code = code_only(script)
     commands = COMMAND_BREAK.split(code)
     if (
-        sleeps_in_a_loop(code)
+        (sleeps_in_a_loop(code) and not every_loop_ends_soon(code))
         or any(map(WATCH_COMMAND.match, commands))
         or any(map(PR_WATCH.search, commands))
         or (not in_subagent and sleeps_too_long(code))

@@ -9,7 +9,7 @@ sequenceDiagram
   S->>K: starts a subagent
   K-->>S: worker rules for that subagent
   S->>K: runs a shell command
-  K-->>S: sends a foreground wait loop to the background
+  K-->>S: sends a foreground wait loop to the background, or names what to run instead
   S->>K: edits a file
   K-->>S: sends back a new comment, skipped test or long function
   S->>K: ends a turn
@@ -40,7 +40,20 @@ A plain subagent gets the worker rules: do the job in its brief, back every clai
 
 ## Before each shell command
 
-A command that waits in the foreground is sent back before it runs. That means a loop that sleeps between checks, `gh run watch`, `gh pr checks --watch`, `watch`, or a `sleep` of 30 seconds or more. The session freezes on that wait and can't work on anything else. So the agent runs the wait in the background and keeps working until the notification arrives. For any other condition, it waits with the Monitor tool. A subagent may still use a long `sleep`, because ending its turn would hand back unfinished work. `KS_WAIT=0` turns the check off.
+A command that waits in the foreground is sent back before it runs. That means a loop that sleeps between checks for 30 seconds or more, or with no known end, `gh run watch`, `gh pr checks --watch`, `watch`, or a `sleep` of 30 seconds or more. The session freezes on that wait and can't work on anything else. So the agent runs the wait in the background and keeps working until the notification arrives. For any other condition, it waits with the Monitor tool. A subagent may still use a long `sleep`, because ending its turn would hand back unfinished work. `KS_WAIT=0` turns the check off.
+
+You can add rules of your own. Put them in `~/.config/kagestack/commands.json`:
+
+```json
+[
+  {
+    "command": "(npx )?next dev\\b.*--webpack\\b",
+    "instead": "Run `npx next dev` without --webpack."
+  }
+]
+```
+
+`command` is a regular expression, matched from the first word of each command in the line. Quoted text and heredocs don't count, so a commit message can mention a listed command. `instead` is the note the agent gets, so name what to run. These rules save an agent from a known mistake. They are not a security limit, because a command inside `bash -c "..."` is not read. Without the file, nothing is checked.
 
 ## After each edit
 
