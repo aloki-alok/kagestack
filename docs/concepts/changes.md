@@ -27,12 +27,19 @@ flowchart TD
   Y --> Z["Dec 22: long chats continue in place"]
   Z --> AA["Dec 22: track errors on identical retries"]
   AA --> AB["Dec 23: separate interruptions from prompts"]
-  AB --> AC["Dec 23: coordinate review notifications"]:::check
+  AB --> AC["Dec 23: coordinate review notifications"]
+  AC --> AD["Dec 27: long sleeps go to the background"]:::check
 ```
 
 # Changes, release by release
 
 kagestack changes almost every day, and I kept losing track of why. So each release here says what you or an agent saw before it, what changed, why, and the test behind it. The ideas that tied in a blind test are here too, marked as not shipped, because a failed idea is still worth remembering.
+
+## 0.54.2 · Dec 27 · Long sleeps go to the background
+
+The wait hook caught loops but let a plain `sleep 330; tail build.log` through. In one week of my own sessions, 131 sleeps of 30 seconds or more held main sessions for 2.8 hours. The hook now sends those back too. Shorter sleeps still run, and so do sleeps inside a subagent.
+
+Run `python -m pytest -q tests/test_wait_hook.py` to see each case.
 
 ## 0.54.1 · Dec 23 · Keep review comments visible across conflicts
 
