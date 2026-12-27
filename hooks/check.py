@@ -1,8 +1,11 @@
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
+
+MEMORY_NOTE = re.compile(r'/\.claude/projects/[^/]+/memory/[^/]+\.md$')
 
 
 def main():
@@ -14,8 +17,9 @@ def main():
     uv = shutil.which('uv')
     if not uv or not os.path.isfile(path):
         return
+    check = 'memory' if MEMORY_NOTE.search(path) else 'check'
     command = [uv, 'run', '--quiet', '--frozen', '--no-dev', '--project']
-    command += [os.environ['CLAUDE_PLUGIN_ROOT'], 'ks', 'check', path]
+    command += [os.environ['CLAUDE_PLUGIN_ROOT'], 'ks', check, path]
     found = subprocess.run(
         command, cwd=os.path.dirname(path), capture_output=True, text=True
     )
