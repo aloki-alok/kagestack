@@ -1,6 +1,7 @@
 import re
 from datetime import date
 from pathlib import Path
+from urllib.parse import unquote
 
 SUMMARY = 'check that agents can find and trust the notes in a memory folder'
 INDEX = 'MEMORY.md'
@@ -15,7 +16,7 @@ FRONTMATTER = re.compile(r'---[ \t]*\n(.*?)\n---[ \t]*(?:\n|$)', re.DOTALL)
 DESCRIPTION = re.compile(r'^description:[ \t]*(.*(?:\n(?:[ \t].*)?)*)', re.MULTILINE)
 TYPE = re.compile(r'^\s*type:\s*["\']?([\w-]+)', re.MULTILINE)
 LINK = re.compile(r'\]\((?!\w+:)([^)#\s]+\.md)(?:#[^)]*)?\)')
-EXAMPLE = re.compile(r'```.*?```|<!--.*?-->|`[^`\n]*`', re.DOTALL)
+EXAMPLE = re.compile(r'^```.*?^```|<!--.*?-->|`[^`\n]*`', re.DOTALL | re.MULTILINE)
 OWN_LIMIT = re.compile(r'^Limit: (\d+) KB', re.MULTILINE)
 UNTIL = re.compile(r'\(until (\d{4}-\d{2}-\d{2})\)')
 
@@ -52,7 +53,7 @@ def live_rows(lines):
     for number, line in enumerate(lines, 1):
         if line.startswith(('# ', '## ')):
             inside = line.lower().startswith(LIVE_HEADING)
-        elif inside and line.startswith(('- ', '* ')):
+        elif inside and line.startswith(('- ', '* ')) and line.strip('-* '):
             yield number, line
 
 
@@ -74,7 +75,7 @@ def without_examples(text):
 
 
 def index_findings(index, text):
-    lines = text.splitlines()
+    lines = without_examples(text).splitlines()
     own_limit = OWN_LIMIT.search(text)
     limit = min(int(own_limit[1]), LOADED_KILOBYTES) if own_limit else LOADED_KILOBYTES
     size = len(text.encode()) / 1024
@@ -85,9 +86,9 @@ def index_findings(index, text):
         )
     if len(lines) > LOADED_LINES:
         yield f'{index.name}: {len(lines)} lines, only the first {LOADED_LINES} load'
-    for number, line in enumerate(without_examples(text).splitlines(), 1):
+    for number, line in enumerate(lines, 1):
         for name in LINK.findall(line):
-            if not (index.parent / name).is_file():
+            if not (index.parent / Path(unquote(name)).expanduser()).is_file():
                 yield f'{index.name}:{number}: links to {name}, which does not exist'
     rows = list(live_rows(lines))
     if len(rows) > LIVE_ROWS:
@@ -111,7 +112,7 @@ def memory(args):
     if path.is_dir():
         files = sorted(path.glob('*.md'))
     else:
-        files = sorted({path, path.with_name(INDEX)})
+        files = sorted({path, path.with_name(INDEX)}) if path.is_file() else []
     files = [file for file in files if file.is_file()]
     if not files:
         print(f'no notes in {path}')

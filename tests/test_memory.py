@@ -145,6 +145,25 @@ def test_an_example_or_web_link_is_not_a_broken_link(memory, text):
     assert ks_memory(memory).returncode == 0
 
 
+def test_a_link_from_home_or_with_an_escaped_space_opens(memory, monkeypatch):
+    monkeypatch.setenv('HOME', str(memory))
+    (memory / 'my note.md').write_text(GOOD)
+    (memory / 'MEMORY.md').write_text('[Rules](~/deploy.md) [Mine](my%20note.md)\n')
+
+    assert ks_memory(memory).stdout == ''
+
+
+def test_a_broken_link_keeps_its_line_number_after_an_example(memory):
+    text = 'Use ``` to fence.\n```\n[Title](file.md)\n```\n[Gone](gone.md)\n'
+    (memory / 'MEMORY.md').write_text(text)
+
+    assert_flagged(memory, 'MEMORY.md:5: links to gone.md')
+
+
+def test_a_note_that_does_not_exist_is_an_error(memory):
+    assert ks_memory(memory / 'typo.md').returncode == 2
+
+
 def test_an_index_past_the_lines_that_load_is_flagged(memory):
     (memory / 'MEMORY.md').write_text('- rule\n' * 200)
     assert ks_memory(memory).returncode == 0
@@ -220,6 +239,15 @@ def test_an_undated_live_row_is_flagged_in_any_form(memory, text):
     (memory / 'MEMORY.md').write_text(text)
 
     assert_flagged(memory, 'MEMORY.md', 'until')
+
+
+@pytest.mark.parametrize(
+    'text', ['## Live now\n* * *\n', '```\n## Live now\n- example\n```\n']
+)
+def test_a_divider_or_an_example_is_not_a_live_row(memory, text):
+    (memory / 'MEMORY.md').write_text(text)
+
+    assert ks_memory(memory).returncode == 0
 
 
 def test_live_rows_stop_at_ten(memory):
