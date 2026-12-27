@@ -18,6 +18,12 @@ WATCH_COMMAND = re.compile(
     r'(run[ \t]+watch\b|pr[ \t]+checks\b.*[ \t](--watch|-w)\b))'
 )
 
+SHORTEST_BLOCKED_SLEEP = 30
+
+SECONDS_PER_UNIT = {'': 1, 's': 1, 'm': 60, 'h': 3600, 'd': 86400}
+
+SLEEP_COMMAND = re.compile(r'[ \t]*sleep[ \t]+(\d+(?:\.\d+)?)([smhd]?)[ \t]*$')
+
 SHELL_STRING = re.compile(
     r'\b(?:ba|z|da)?sh[ \t]+-[a-z]*c[ \t]+(?:\'([^\']*)\'|"((?:[^"\\]|\\.)*)")'
 )
@@ -73,7 +79,15 @@ def code_only(command):
     return ''.join(kept)
 
 
-def waits(command):
+def sleeps_too_long(command):
+    slept = SLEEP_COMMAND.match(command)
+    if not slept:
+        return False
+    amount, unit = slept.groups()
+    return float(amount) * SECONDS_PER_UNIT[unit] >= SHORTEST_BLOCKED_SLEEP
+
+
+def waits(command, in_subagent):
     script = without_heredoc_bodies(command)
     code = code_only(script)
     commands = COMMAND_BREAK.split(code)
@@ -81,9 +95,12 @@ def waits(command):
         sleeps_in_a_loop(code)
         or any(map(WATCH_COMMAND.match, commands))
         or any(map(PR_WATCH.search, commands))
+        or (not in_subagent and any(map(sleeps_too_long, commands)))
     ):
         return True
-    return any(waits(''.join(inner)) for inner in SHELL_STRING.findall(script))
+    return any(
+        waits(''.join(inner), in_subagent) for inner in SHELL_STRING.findall(script)
+    )
 
 
 BACKGROUND = (
@@ -105,8 +122,11 @@ def main():
         return
     if event.get('tool_name') != 'Bash':
         return
-    command = event.get('tool_input') or {}
-    if command.get('run_in_background') or not waits(command.get('command') or ''):
+    bash = event.get('tool_input') or {}
+    in_subagent = bool(event.get('agent_id'))
+    if bash.get('run_in_background') or not waits(
+        bash.get('command') or '', in_subagent
+    ):
         return
     decision = {
         'hookEventName': 'PreToolUse',

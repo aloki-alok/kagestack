@@ -12,13 +12,15 @@ POLL_LOOP = (
 )
 
 
-def run(command, background=False, env=None, tool='Bash'):
+def run(command, background=False, env=None, tool='Bash', agent_id=None):
     clean = {k: v for k, v in os.environ.items() if not k.startswith('KS_')}
     event = {
         'hook_event_name': 'PreToolUse',
         'tool_name': tool,
         'tool_input': {'command': command, 'run_in_background': background},
     }
+    if agent_id:
+        event['agent_id'] = agent_id
     return subprocess.run(
         ['python3', HOOK],
         input=json.dumps(event),
@@ -176,3 +178,29 @@ def test_foreground_pr_watch_is_sent_back():
     assert denied(run('uv run --quiet --project "$ROOT" ks pr-watch 12'))
     assert run('git commit -m "feat: add ks pr-watch"') == ''
     assert run('ks pr-watch 12', background=True) == ''
+
+
+def test_long_foreground_sleep_is_sent_back():
+    assert denied(run('sleep 330; tail -3 build.log'))
+    assert denied(run('cd repo && sleep 30'))
+    assert denied(run('sleep 2m'))
+    assert denied(run('bash -c "sleep 60; cat out.log"'))
+
+
+def test_short_sleep_runs():
+    assert run('sleep 29; curl -sf localhost:3000') == ''
+    assert run('sleep 29.5') == ''
+
+
+def test_long_sleep_in_the_background_runs():
+    assert run('sleep 330; tail -3 build.log', background=True) == ''
+
+
+def test_quoted_or_written_long_sleep_runs():
+    assert run('git commit -m "sleep 60; then retry"') == ''
+    assert run("cat > poll.sh <<'EOF'\nsleep 60\nEOF") == ''
+
+
+def test_subagent_may_sleep_for_its_own_task_but_not_loop():
+    assert run('sleep 170; cat task.output', agent_id='a1') == ''
+    assert denied(run(POLL_LOOP, agent_id='a1'))
