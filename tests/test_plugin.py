@@ -81,6 +81,14 @@ def test_bash_hook_runs_the_wait_check():
     )
 
 
+def test_bash_hook_runs_the_command_rules():
+    hooks = json.loads((ROOT / 'hooks/hooks.json').read_text())['hooks']
+
+    assert hooks['PreToolUse'][0]['hooks'][1]['command'] == (
+        'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/commands.py"'
+    )
+
+
 def test_compaction_start_runs_the_handoff_script():
     hooks = json.loads((ROOT / 'hooks/hooks.json').read_text())['hooks']
 

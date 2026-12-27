@@ -31,11 +31,20 @@ flowchart TD
   AC --> AD["Dec 27: long sleeps go to the background"]:::check
   AD --> AE["Dec 27: a bug gets its check the first time"]
   AE --> AF["Dec 28: memory notes get a check"]:::check
+  AF --> AG["Dec 28: your own command rules run as a check"]:::check
 ```
 
 # Changes, release by release
 
 kagestack changes almost every day, and I kept losing track of why. So each release here says what you or an agent saw before it, what changed, why, and the test behind it. The ideas that tied in a blind test are here too, marked as not shipped, because a failed idea is still worth remembering.
+
+## 0.57.0 · Dec 28 · Your own command rules run as a check
+
+**Before.** I had written "never pass `--webpack`" and "typechecks go through the queue" in my instructions. In one week agents still started 64 webpack servers and ran 1,031 typechecks outside the queue. The wait check also sent back loops that would have ended in a few seconds.
+
+**After.** You list the commands you don't want in `~/.config/kagestack/commands.json`, each with what to run instead. A command on the list is sent back before it runs, and the note names the replacement. A counted loop whose sleeps add up to less than 30 seconds now runs, the same limit a plain `sleep` already had.
+
+**How it was checked.** I replayed one week of my own shell commands, about 34,000 of them. The wait check lets 41 of 427 blocked commands through and blocks nothing new. The command rules have only been replayed, so whether agents follow the note is not measured yet.
 
 ## 0.56.0 · Dec 28 · Memory notes get a check
 
