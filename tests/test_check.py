@@ -1,3 +1,4 @@
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -532,6 +533,45 @@ def test_file_swapped_with_a_link_does_not_stop_the_check(repo, scope, link_firs
     assert result.returncode == 1, result.stderr
     assert 'z.py:2: # after the swap' in result.stdout
     assert ('swapped.py:1: # in the swapped file' in result.stdout) == link_first
+
+
+@pytest.mark.parametrize('scope', [(), ('--staged',)])
+@pytest.mark.parametrize('style', ['short', 'log', 'diff'])
+@pytest.mark.parametrize('submodule_first', [True, False])
+def test_file_swapped_with_a_submodule_does_not_stop_the_check(
+    repo, scope, style, submodule_first
+):
+    def add_submodule():
+        nested = repo / 'swapped.py'
+        nested.mkdir()
+        git(nested, 'init', '-b', 'main')
+        git(nested, 'config', 'user.email', 'ks@example.com')
+        git(nested, 'config', 'user.name', 'ks')
+        commit(nested, {'inside.py': 'x = 1\n'})
+
+    git(repo, 'config', 'diff.submodule', style)
+    write(repo, {'z.py': 'x = 1\n'})
+    if submodule_first:
+        add_submodule()
+    else:
+        write(repo, {'swapped.py': 'y = 1\n'})
+    git(repo, 'add', '.')
+    git(repo, 'commit', '-m', 'before the swap')
+    git(repo, 'checkout', '-b', 'feature')
+    if submodule_first:
+        shutil.rmtree(repo / 'swapped.py')
+        write(repo, {'swapped.py': 'y = 2  # in the swapped file\n'})
+    else:
+        (repo / 'swapped.py').unlink()
+        add_submodule()
+    write(repo, {'z.py': 'x = 1\nz = 2  # after the swap\n'})
+    git(repo, 'add', '.')
+
+    result = ks_check(repo, *scope)
+
+    assert result.returncode == 1, result.stderr
+    assert 'z.py:2: # after the swap' in result.stdout
+    assert ('swapped.py:1: # in the swapped file' in result.stdout) == submodule_first
 
 
 def test_staged_submodule_does_not_turn_the_check_off(feature_branch, tmp_path_factory):
