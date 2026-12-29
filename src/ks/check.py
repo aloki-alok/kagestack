@@ -195,6 +195,8 @@ BOOSTER = re.compile(r'\b(MUST|NEVER|ALWAYS|CRITICAL|IMPORTANT)\b')
 NESTED_RULES = ('function', 'nesting')
 EVERY_LINE = range(1, sys.maxsize)
 DEFAULT_BASES = ('origin/HEAD', 'origin/main', 'origin/master', 'main', 'master')
+PATCHES_PER_TYPE_CHANGE = 2
+SUBMODULE_MODE = '160000'
 FILE_PATCH = re.compile(r'^diff --git ', re.MULTILINE)
 HUNK = re.compile(r'^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@', re.MULTILINE)
 PATHS_PER_SCAN = 1000
@@ -283,15 +285,17 @@ def lines_staged(into):
 
 
 def lines_added_in(diff):
-    diff = (*diff, '--find-renames', '--no-ext-diff')
+    diff = (*diff, '--find-renames', '--no-ext-diff', '--submodule=short')
     fields = iter(git(*diff, '--raw', '-z', '--no-abbrev').split('\0')[:-1])
-    paths, old_blobs = [], {}
+    paths, old_blobs, submodules = [], {}, set()
     for meta in fields:
-        old_mode, _, old_blob, _, status = meta.split()
+        old_mode, new_mode, old_blob, _, status = meta.split()
         path = next(fields)
         if status[0] in 'RC':
             path = next(fields)
-        paths.append(path)
+        paths += [path] * (PATCHES_PER_TYPE_CHANGE if status == 'T' else 1)
+        if new_mode == SUBMODULE_MODE:
+            submodules.add(path)
         if old_mode.startswith(':100') and path.endswith(CODE_SUFFIXES):
             old_blobs[path] = old_blob
     patches = FILE_PATCH.split(git(*diff, '--no-color', '-U0'))[1:]
@@ -306,7 +310,8 @@ def lines_added_in(diff):
         if first_hunk := HUNK.search(patch):
             body = patch[first_hunk.start() :].splitlines()
             removed += [f'{line[1:].rstrip()}\n' for line in body if line[:1] == '-']
-    return Diff(added, hunks, ''.join(removed), old_blobs)
+    code = {path: lines for path, lines in added.items() if path not in submodules}
+    return Diff(code, hunks, ''.join(removed), old_blobs)
 
 
 def is_minified(path):
