@@ -507,6 +507,33 @@ def test_staged_checks_only_what_the_commit_holds(feature_branch):
     assert 'unstaged' not in result.stdout
 
 
+@pytest.mark.parametrize('scope', [(), ('--staged',)])
+@pytest.mark.parametrize('link_first', [True, False])
+def test_file_swapped_with_a_link_does_not_stop_the_check(repo, scope, link_first):
+    commit(repo, {'rules.md': 'one rule\n', 'z.py': 'x = 1\n'})
+    swapped = repo / 'swapped.py'
+    if link_first:
+        swapped.symlink_to('rules.md')
+    else:
+        write(repo, {'swapped.py': 'y = 1\n'})
+    git(repo, 'add', '.')
+    git(repo, 'commit', '-m', 'before the swap')
+    git(repo, 'checkout', '-b', 'feature')
+    swapped.unlink()
+    if link_first:
+        write(repo, {'swapped.py': 'y = 2  # in the swapped file\n'})
+    else:
+        swapped.symlink_to('rules.md')
+    write(repo, {'z.py': 'x = 1\nz = 2  # after the swap\n'})
+    git(repo, 'add', '.')
+
+    result = ks_check(repo, *scope)
+
+    assert result.returncode == 1, result.stderr
+    assert 'z.py:2: # after the swap' in result.stdout
+    assert ('swapped.py:1: # in the swapped file' in result.stdout) == link_first
+
+
 def test_staged_submodule_does_not_turn_the_check_off(feature_branch, tmp_path_factory):
     other = tmp_path_factory.mktemp('other')
     git(other, 'init', '-b', 'main')
