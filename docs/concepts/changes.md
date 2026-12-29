@@ -32,11 +32,16 @@ flowchart TD
   AD --> AE["Dec 27: a bug gets its check the first time"]
   AE --> AF["Dec 28: memory notes get a check"]:::check
   AF --> AG["Dec 28: your own command rules run as a check"]:::check
+  AG --> AH["Dec 29: a file that becomes a link no longer stops ks check"]:::check
 ```
 
 # Changes, release by release
 
 kagestack changes almost every day, and I kept losing track of why. So each release here says what you or an agent saw before it, what changed, why, and the test behind it. The ideas that tied in a blind test are here too, marked as not shipped, because a failed idea is still worth remembering.
+
+## 0.57.1 · Dec 29 · A file that becomes a link no longer stops ks check
+
+I was turning `AGENTS.md` into a link to `CLAUDE.md` in four repos, and every commit died with a Python error before the check read a line. Git lists such a swap once in its summary and prints two patches for it, a delete and a create, and `ks check` expected one of each. It now counts both, for a file that becomes a link and for a link that becomes a file.
 
 ## 0.57.0 · Dec 28 · Your own command rules run as a check
 

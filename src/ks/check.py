@@ -195,6 +195,7 @@ BOOSTER = re.compile(r'\b(MUST|NEVER|ALWAYS|CRITICAL|IMPORTANT)\b')
 NESTED_RULES = ('function', 'nesting')
 EVERY_LINE = range(1, sys.maxsize)
 DEFAULT_BASES = ('origin/HEAD', 'origin/main', 'origin/master', 'main', 'master')
+PATCHES_PER_TYPE_CHANGE = 2
 FILE_PATCH = re.compile(r'^diff --git ', re.MULTILINE)
 HUNK = re.compile(r'^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@', re.MULTILINE)
 PATHS_PER_SCAN = 1000
@@ -291,7 +292,7 @@ def lines_added_in(diff):
         path = next(fields)
         if status[0] in 'RC':
             path = next(fields)
-        paths.append(path)
+        paths += [path] * (PATCHES_PER_TYPE_CHANGE if status == 'T' else 1)
         if old_mode.startswith(':100') and path.endswith(CODE_SUFFIXES):
             old_blobs[path] = old_blob
     patches = FILE_PATCH.split(git(*diff, '--no-color', '-U0'))[1:]
