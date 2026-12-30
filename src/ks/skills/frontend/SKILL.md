@@ -53,7 +53,8 @@ Before ship, fill the page with the worst case and fix what breaks: a 60-charact
 - A sticky header changes look from an IntersectionObserver on a 1px marker, never a scroll listener.
 - `<details>` opens to its natural height with `interpolate-size: allow-keywords` and a `block-size` transition on `::details-content`. Browsers without them snap open, which is fine.
 - A closing sheet hides with `transition: opacity .22s, visibility 0s linear .22s`, and a closed panel gets `inert`.
-- A component that renders from the resolved theme shows a stable placeholder until it mounts, so the server and client render match.
+- A component that needs a browser value or the resolved theme never sets a `mounted` flag in an effect. Use CSS first, then in React `useSyncExternalStore` with a server snapshot, so the server and client render match.
+- Derive a value during render instead of copying it into state in an effect. Reset a form or dialog with a `key`.
 - In React Server Components, `"use client"` goes on the deepest leaf that needs it.
 - A clickable card uses a stretched link: the card is `position: relative`, the link covers it with `position: absolute; inset: 0`, and the buttons inside sit above the link with their own `position: relative` and a higher `z-index`. Never an `<a>` around the whole card.
 - Search-as-you-type debounces near 250 ms, closes on a `pointerdown` outside, moves with arrow keys, commits on Enter, closes on Escape, and reopens on focus when results exist.

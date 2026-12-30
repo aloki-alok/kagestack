@@ -20,6 +20,7 @@ Make the compiler reject bad states, so a reader trusts the types instead of re-
 | No `!` | Narrow instead. A non-null assertion is a cast. |
 | Object arguments | Three or more parameters, or any boolean flag, go in one object, so a call reads like what it means. |
 | Errors reach someone | Catch only the error you expect. `ks check` sends back an empty `catch` or `.catch(() => {})`. Give a deliberate ignore a named handler. |
+| No deprecated APIs | When the editor or linter marks a call `@deprecated`, read its note and use the replacement. If the repo's linter can check types, turn on its `no-deprecated` rule. |
 | Suppressions name the rule | `@ts-expect-error` over `@ts-ignore`, which `ks check` sends back. Fix the type first. |
 
-Before you finish, run the repo's type check (`tsc --noEmit` or its `typecheck` script) and its linter on the files you changed.
+Before you finish, run the repo's `typecheck` script, because a bare `tsc` may be another compiler version. With no script, run `tsc --noEmit`. Then run its linter on the files you changed.
