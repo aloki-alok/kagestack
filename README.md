@@ -119,7 +119,7 @@ Each stop counts once even if several hooks sent the reply back. A text-only ret
 
 The report counts text replies ending in a question mark at stops with no recorded hook errors or prevented continuation. It counts `AskUserQuestion` tool calls separately. A question can be necessary, and a statement can still ask for help.
 
-Older sessions can keep the Decide hook after an update. The comparison uses the recorded commands at each stop. It includes only recognizable lists with both review and proof and no reported count mismatch. A stop with missing information can still contribute to the overall rate. The two groups describe logged hooks, not installed versions.
+Older sessions can keep the Decide hook after an update. The comparison uses the recorded commands at each stop. It includes only recognizable lists with review plus proof or Decide and no reported count mismatch. From 0.58.0 proof runs before a merge or push, so it sends back no replies and its count falls to zero. A stop with missing information can still contribute to the overall rate. The two groups describe logged hooks, not installed versions.
 
 The report recognizes Kage channels and proof judges by their opening prompts. It counts a copied event UUID once, preferring the oldest file by creation time where available and modification time elsewhere. It lists skipped records across the whole scan. Sessions outside macOS temporary projects that have no recognizable channel or judge prompt appear under other Claude sessions.
 

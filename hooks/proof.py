@@ -4,18 +4,29 @@ import re
 import shlex
 import subprocess
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import gate
-from shell import without_heredoc_bodies
+from shell import without_comments, without_heredoc_bodies
 
 JUDGED = ('run-', 'judged-')
 VERDICT = re.compile(r'(PASS|FAIL)(?:[:.]\s.*|[:.]?)$')
 TEXT_ONLY = ('.md', '.rst')
-LIVE = re.compile(r'(?:refs/heads/)?(?:main|master|production)', re.I)
+LIVE = re.compile(r'main|master|production', re.I)
 STAGING = re.compile(r'staging\b', re.I)
-LEAD_WORDS = {'if', 'then', 'else', 'do', 'while', 'until', '!', 'time', 'env', 'sudo'}
+LEAD_WORDS = {'if', 'elif', 'then', 'else', 'do', 'while', 'until', '!', '{'} | {
+    'time',
+    'env',
+    'sudo',
+    'exec',
+    'command',
+    'nohup',
+}
+SHELLS = {'sh', 'bash', 'zsh', 'dash'}
+GLOBAL_VALUES = {'-C', '-c', '-R', '--repo', '--git-dir', '--work-tree'}
+DUPLICATED_OUTPUT = re.compile(r'\d*>&\d')
+REDIRECT = re.compile(r'\d*(?:>>?|<)(.*)')
 ASSIGNMENT = re.compile(r'(\w+)=(.*)', re.S)
 MERGE_VALUES = {'-t', '--subject', '-b', '--body', '-F', '--body-file'} | {
     '-A',
@@ -39,15 +50,24 @@ class Change:
     files: list[str]
 
 
-def judged_pass(head: str, folder: str) -> bool:
-    proofs = gate.git(
-        *('-C', folder, 'rev-parse', '--path-format=absolute'),
-        *('--git-path', f'kagestack-proof/{head}'),
+def proof_folders(head: str, folder: str) -> list[Path]:
+    shared = gate.git(
+        *('-C', folder, 'rev-parse', '--path-format=absolute', '--git-common-dir')
     )
-    if not proofs or not os.path.isdir(proofs):
-        return False
-    records = [name for name in os.listdir(proofs) if name.startswith(JUDGED)]
-    return any(passed(verdict_of(os.path.join(proofs, name))) for name in records)
+    if not shared:
+        return []
+    homes = [Path(shared), *Path(shared, 'worktrees').glob('*')]
+    return [home / 'kagestack-proof' / head for home in homes]
+
+
+def judged_pass(head: str, folder: str) -> bool:
+    records = [
+        record
+        for proofs in proof_folders(head, folder)
+        for prefix in JUDGED
+        for record in proofs.glob(f'{prefix}*')
+    ]
+    return any(passed(verdict_of(record)) for record in records)
 
 
 def passed(verdict: str) -> bool:
@@ -55,7 +75,7 @@ def passed(verdict: str) -> bool:
     return next((m.group(1) for m in lines if m), '') == 'PASS'
 
 
-def verdict_of(path: str) -> str:
+def verdict_of(path: Path) -> str:
     try:
         with open(path) as record:
             verdict = json.load(record).get('verdict', '')
@@ -65,8 +85,10 @@ def verdict_of(path: str) -> str:
 
 
 def split_commands(text: str) -> list[list[str]]:
+    plain = without_comments(without_heredoc_bodies(text))
+    plain = DUPLICATED_OUTPUT.sub(' ', plain).replace('&>', '>')
     lexer = shlex.shlex(
-        without_heredoc_bodies(text).replace('\\\n', ' ').replace('\n', ' ; '),
+        plain.replace('\\\n', ' ').replace('\n', ' ; '),
         posix=True,
         punctuation_chars=';&|()',
     )
@@ -78,35 +100,84 @@ def split_commands(text: str) -> list[list[str]]:
             commands.append([])
         else:
             commands[-1].append(word)
-    return commands
+    return [without_redirects(words) for words in commands]
 
 
-def read_commands(text: str) -> list[Command]:
-    folder, found = os.getcwd(), []
-    for words in split_commands(text):
-        reason = ''
-        while words and (words[0] in LEAD_WORDS or ASSIGNMENT.fullmatch(words[0])):
-            assigned = ASSIGNMENT.fullmatch(words[0])
-            if assigned and assigned[1] == 'KS_NOT_VERIFIED':
-                reason = assigned[2].strip()
-            words = words[1:]
-        if words[:1] == ['cd'] and len(words) > 1:
-            folder = str(Path(folder, os.path.expanduser(words[1])))
-        elif words[:2] == ['git', '-C'] and len(words) > 3:
-            entered = str(Path(folder, os.path.expanduser(words[2])))
-            found.append(Command(['git', *words[3:]], reason, entered))
+def without_redirects(words: list[str]) -> list[str]:
+    kept, skip = [], False
+    for word in words:
+        redirect = REDIRECT.fullmatch(word)
+        if skip:
+            skip = False
+        elif redirect:
+            skip = not redirect[1]
         else:
-            found.append(Command(words, reason, folder))
+            kept.append(word)
+    return kept
+
+
+def without_wrappers(words: list[str]) -> tuple[list[str], str]:
+    reason = ''
+    while words:
+        assigned = ASSIGNMENT.fullmatch(words[0])
+        if assigned and assigned[1] == 'KS_NOT_VERIFIED':
+            reason = assigned[2].strip()
+        if words[0] in ('timeout', 'nice'):
+            words = words[1:]
+            while words and words[0].startswith(('-', *'0123456789')):
+                words = words[1:]
+        elif assigned or words[0] in LEAD_WORDS:
+            words = words[1:]
+        else:
+            break
+    return words, reason
+
+
+def without_global_options(words: list[str]) -> tuple[list[str], list[str]]:
+    tool, rest, options = words[0], words[1:], []
+    while rest and rest[0].startswith('-'):
+        size = 2 if rest[0] in GLOBAL_VALUES else 1
+        options, rest = [*options, *rest[:size]], rest[size:]
+    return [tool, *rest], options
+
+
+def entered(folder: str, named: str) -> str:
+    here = re.sub(r'\$(?:PWD\b|\{PWD\})', lambda _: folder, named)
+    path = Path(folder, os.path.expandvars(os.path.expanduser(here)))
+    return str(path) if path.is_dir() else folder
+
+
+def read_commands(text: str, folder: str) -> list[Command]:
+    found = []
+    for raw in split_commands(text):
+        words, reason = without_wrappers(raw)
+        if not words:
+            continue
+        words = [os.path.basename(words[0]), *words[1:]]
+        if words[0] == 'cd':
+            for named in positional(words[1:], set())[:1]:
+                folder = entered(folder, named)
+        elif words[0] in SHELLS and len(words) > 2 and words[1].endswith('c'):
+            inner = read_commands(words[2], folder)
+            found.extend(replace(each, reason=each.reason or reason) for each in inner)
+        elif words[0] in ('git', 'gh'):
+            words, options = without_global_options(words)
+            inside = folder
+            if '-C' in options:
+                inside = entered(folder, options[options.index('-C') + 1])
+            found.append(Command([*words, *repo_named(options)], reason, inside))
     return found
 
 
 def positional(words: list[str], takes_value: set[str]) -> list[str]:
+    short = {word[1] for word in takes_value if len(word) == 2}
     kept, skip = [], False
     for word in words:
         if skip:
             skip = False
         elif word.startswith('-'):
-            skip = word in takes_value
+            cluster = re.fullmatch(r'-[A-Za-z]+', word)
+            skip = word in takes_value or bool(cluster and word[-1] in short)
         else:
             kept.append(word)
     return kept
@@ -121,10 +192,17 @@ def repo_named(words: list[str]) -> list[str]:
     return []
 
 
-def merged_change(command: Command) -> Change | None:
+def goes_live(branch: str, folder: str) -> bool:
+    default = gate.git('-C', folder, 'rev-parse', '--abbrev-ref', 'origin/HEAD')
+    return bool(LIVE.fullmatch(branch)) or f'origin/{branch}' == default
+
+
+def merged_changes(command: Command) -> list[Change]:
     words = command.words[3:]
+    if {'--disable-auto', '--help', '-h'} & set(words):
+        return []
     pull = positional(words, MERGE_VALUES | {'-R', '--repo'})[:1]
-    fields = ['--json', 'headRefOid,baseRefName,files']
+    fields = ['--json', 'headRefOid,baseRefName,files,changedFiles']
     try:
         result = subprocess.run(
             ['gh', 'pr', 'view', *pull, *repo_named(words), *fields],
@@ -136,48 +214,58 @@ def merged_change(command: Command) -> Change | None:
         seen = json.loads(result.stdout)
         head, base = seen['headRefOid'], seen['baseRefName']
         files = [file['path'] for file in seen['files']]
+        unlisted = seen['changedFiles'] > len(files)
     except (OSError, subprocess.TimeoutExpired, ValueError, KeyError, TypeError):
-        return None
-    return None if STAGING.match(base) else Change(head, files)
+        return []
+    if STAGING.match(base) or not goes_live(base, command.folder):
+        return []
+    return [Change(head, [*files, 'unlisted files'] if unlisted else files)]
 
 
-def pushed_change(command: Command) -> Change | None:
+def bare_target(inside: tuple[str, str], current: str) -> str:
+    tracked = gate.git(*inside, 'rev-parse', '--abbrev-ref', '@{push}')
+    return tracked.partition('/')[2] or current
+
+
+def pushed_changes(command: Command) -> list[Change]:
     words = command.words[2:]
     if {'--delete', '-d', '--dry-run', '-n'} & set(words):
-        return None
+        return []
     inside = ('-C', command.folder)
     current = gate.git(*inside, 'branch', '--show-current')
-    refs = positional(words, PUSH_VALUES)[1:] or [current]
-    for ref in refs:
+    remote, *refs = positional(words, PUSH_VALUES) or ['origin']
+    if not refs and '--tags' in words:
+        return []
+    changes = []
+    for ref in refs or [f'HEAD:{bare_target(inside, current)}']:
         source, _, target = ref.lstrip('+').partition(':')
         target = target or (current if source == 'HEAD' else source)
-        if not source or not LIVE.fullmatch(target):
+        branch = target.removeprefix('refs/heads/')
+        if not source or not LIVE.fullmatch(branch):
             continue
         head = gate.git(*inside, 'rev-parse', '--verify', f'{source}^{{commit}}')
-        live = f'origin/{target.removeprefix("refs/heads/")}'
-        if not head:
-            continue
-        diff = gate.run_git(*inside, 'diff', '--name-only', f'{live}...{head}')
-        known = diff is not None and diff.returncode == 0
-        return Change(head, diff.stdout.splitlines() if known else [live])
-    return None
+        live = f'{remote}/{branch}'
+        if head:
+            diff = gate.run_git(*inside, 'diff', '--name-only', f'{live}...{head}')
+            known = diff is not None and diff.returncode == 0
+            changes.append(Change(head, diff.stdout.splitlines() if known else [live]))
+    return changes
 
 
-def change_going_live(command: Command) -> Change | None:
+def changes_going_live(command: Command) -> list[Change]:
     if command.words[:3] == ['gh', 'pr', 'merge']:
-        return merged_change(command)
+        return merged_changes(command)
     if command.words[:2] == ['git', 'push']:
-        return pushed_change(command)
-    return None
+        return pushed_changes(command)
+    return []
 
 
 def unproven(text: str) -> str:
-    for command in read_commands(text):
-        change = None if command.reason else change_going_live(command)
-        if change is None or all(path.endswith(TEXT_ONLY) for path in change.files):
-            continue
-        if not judged_pass(change.head, command.folder):
-            return change.head
+    for command in read_commands(text, os.getcwd()):
+        for change in [] if command.reason else changes_going_live(command):
+            only_text = all(path.endswith(TEXT_ONLY) for path in change.files)
+            if not only_text and not judged_pass(change.head, command.folder):
+                return change.head
     return ''
 
 

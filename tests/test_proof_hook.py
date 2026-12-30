@@ -42,10 +42,11 @@ def repo(tmp_path):
     return repo
 
 
-def pull(repo, base='main', files=('change.py',)):
+def pull(repo, base='main', files=('change.py',), count=None):
     head = git(repo, 'rev-parse', 'HEAD')
     paths = [{'path': path} for path in files]
-    return json.dumps({'headRefOid': head, 'baseRefName': base, 'files': paths})
+    seen = {'headRefOid': head, 'baseRefName': base, 'files': paths}
+    return json.dumps({**seen, 'changedFiles': count or len(paths)})
 
 
 def run(repo, command, pr='', cwd=None, env=None):
@@ -223,3 +224,106 @@ def test_input_of_the_wrong_shape_is_ignored(repo, event):
         ['python3', HOOK], input=event, cwd=repo, capture_output=True, text=True
     )
     assert (result.returncode, result.stdout) == (0, '')
+
+
+@pytest.mark.parametrize(
+    'command',
+    [
+        'git push origin main 2>&1 | tail -3',
+        'git push origin > log',
+        "git push origin main # don't wait",
+        'cd "$PWD" && git push origin main',
+        'cd -- . && git push origin main',
+        'git -c user.name=x push origin main',
+        'git --no-pager push origin main',
+        'command git push origin main',
+        'timeout 60 git push origin main',
+        'nohup /usr/bin/git push origin main',
+        'bash -c "git push origin main"',
+        'echo $((1<<n))\ngit push origin main',
+        'git push heroku main',
+        'git push origin work main',
+    ],
+)
+def test_a_push_is_seen_however_it_is_written(repo, command):
+    git(repo, 'checkout', '-q', 'main')
+    commit(repo, 'direct.py')
+
+    assert run(repo, command)
+    prove(repo)
+    assert run(repo, command) == ''
+
+
+@pytest.mark.parametrize(
+    'command',
+    [
+        'gh -R o/r pr merge 12',
+        'timeout 60 gh pr merge 12',
+        'cd "$NOWHERE" && gh pr merge 12 -R o/r',
+        'gh pr merge -st "subject" 12',
+    ],
+)
+def test_a_merge_is_seen_however_it_is_written(repo, command):
+    assert run(repo, command, pull(repo))
+    asked = (repo.parent / 'gh-asked').read_text()
+    assert asked.startswith('pr view 12 ')
+
+
+def test_a_push_follows_the_branch_git_would_push_to(repo):
+    git(repo, 'remote', 'add', 'origin', str(repo.parent / 'none'))
+    git(repo, 'branch', '-q', '--set-upstream-to=origin/main')
+    git(repo, 'config', 'push.default', 'upstream')
+
+    assert run(repo, 'git push')
+
+
+@pytest.mark.parametrize(
+    'command',
+    [
+        'gh pr merge 12 --disable-auto',
+        'gh pr merge --help',
+        'git push --tags',
+        'git push --tags origin',
+        'git push --dry-run origin main',
+        'cat <<EOF\ngit push origin main\nEOF',
+        'git push -o ci.skip origin work',
+    ],
+)
+def test_a_command_that_ships_nothing_is_left_alone(repo, command):
+    git(repo, 'checkout', '-q', 'main')
+    commit(repo, 'direct.py')
+
+    assert run(repo, command, pull(repo)) == ''
+
+
+def test_a_merge_into_a_feature_branch_needs_no_proof(repo):
+    assert run(repo, 'gh pr merge 12', pull(repo, 'feat/parent')) == ''
+
+
+def test_a_merge_into_the_default_branch_needs_proof_whatever_its_name(repo):
+    git(repo, 'update-ref', 'refs/remotes/origin/trunk', 'HEAD~1')
+    git(repo, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/trunk')
+
+    assert run(repo, 'gh pr merge 12', pull(repo, 'trunk'))
+
+
+def test_files_github_did_not_list_count_as_code(repo):
+    assert run(repo, 'gh pr merge 12', pull(repo, files=['a.md'], count=2))
+
+
+def test_proof_made_in_one_worktree_counts_in_the_others(repo, tmp_path):
+    other = tmp_path / 'other'
+    git(repo, 'worktree', 'add', '-q', '-b', 'side', str(other))
+    commit(other, 'side.py')
+    seen = pull(other)
+    assert run(repo, 'gh pr merge 12', seen)
+    prove(other)
+
+    assert run(repo, 'gh pr merge 12', seen) == ''
+
+
+def test_git_dash_c_names_the_folder(repo, tmp_path):
+    git(repo, 'checkout', '-q', 'main')
+    commit(repo, 'direct.py')
+
+    assert run(repo, f'git -C {repo} push origin main', cwd=tmp_path)

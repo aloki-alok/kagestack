@@ -9,7 +9,7 @@ HOOK = Path(__file__).parent.parent / 'hooks/decide.py'
 QUESTION = 'The branch is green.\n\nShould I push it to staging?'
 FAKE_CLAUDE = """#!/usr/bin/env python3
 import os, sys, time
-open(os.environ['ASKED'], 'a').write(sys.stdin.read() + '\\n====\\n')
+open(os.environ['ASKED'], 'a').write(f'{sys.argv[1:]}\\n{sys.stdin.read()}\\n====\\n')
 time.sleep(float(os.environ.get('FAKE_SLEEP', '0')))
 print(os.environ['FAKE_ANSWER'])
 sys.exit(int(os.environ.get('FAKE_EXIT', '0')))
@@ -132,3 +132,50 @@ def test_only_words_the_user_typed_count_as_the_request(tmp_path):
     assert 'only on staging please' in prompt
     for other in ('agent finished', 'deploy it', 'tool text'):
         assert other not in prompt
+
+
+def test_a_limit_set_a_few_messages_ago_reaches_the_judge(tmp_path):
+    limit = 'x ' * 500 + 'never push without asking me' + ' y' * 500
+    stop(tmp_path, transcript=[human(limit), human('ok continue')])
+
+    prompt = asked(tmp_path)
+    assert 'never push without asking me' in prompt
+    assert 'ok continue' in prompt
+
+
+def test_a_request_too_long_to_show_whole_leaves_the_question_with_the_user(tmp_path):
+    assert stop(tmp_path, transcript=[human('x' * 7000)]) == ''
+    assert asked(tmp_path) == ''
+
+
+def test_a_summary_an_interrupt_and_a_note_are_not_requests(tmp_path):
+    summary = {**human('summary of the session'), 'isCompactSummary': True}
+    note = {**human('a note from the harness'), 'isMeta': True}
+    stopped = human('[Request interrupted by user]')
+    pasted = human('<pasted_content>the pasted log</pasted_content>')
+    stop(tmp_path, transcript=[pasted, summary, note, stopped])
+
+    prompt = asked(tmp_path)
+    assert 'the pasted log' in prompt
+    for other in ('summary of', 'a note from', 'interrupted by'):
+        assert other not in prompt
+
+
+def test_the_judge_sees_the_end_of_a_long_reply(tmp_path):
+    stop(tmp_path, message='START ' + 'x' * 9000 + ' ' + QUESTION)
+
+    prompt = asked(tmp_path)
+    assert 'Should I push it to staging?' in prompt
+    assert 'START' not in prompt
+
+
+def test_the_judge_runs_without_tools_or_the_hooks_that_started_it(tmp_path):
+    stop(tmp_path)
+
+    flags = asked(tmp_path).splitlines()[0]
+    assert "'--setting-sources', ''" in flags
+    assert "'--tools', ''" in flags
+
+
+def test_an_odd_ending_does_not_hang_the_reply(tmp_path):
+    assert stop(tmp_path, message='ok?(' + '-' * 30000 + 'x') == ''
