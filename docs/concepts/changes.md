@@ -12,6 +12,14 @@ flowchart TD
 
 kagestack changes almost every day, and I kept losing track of why. So each release here says what you or an agent saw before it, what changed, why, and the test behind it. The ideas that tied in a blind test are here too, marked as not shipped, because a failed idea is still worth remembering.
 
+## 0.59.0 · Dec 30 · The Python check finds lost background work
+
+**Before.** With no lint config in a repo, the `python` rules ran `ruff` for plain bugs only. One of my services had 6 background tasks that nobody held, so the loop was free to drop them, and 14 blocking path calls inside async code. Nothing flagged them.
+
+**After.** The fallback `ruff` line catches a dropped task, a blocking call and a time with no zone, for the Python version the code ships on. The `typescript` rules run the repo's own `typecheck` script and replace deprecated calls. The web page rules stop using a `mounted` flag.
+
+**How it was checked.** `ruff` found all 20 on that service. I also wrote rules on async style, Go and Rust, and threw them away. In 8 runs each way, 6 modules used `asyncio.gather` without the async rule and 5 with it. In 3 runs each way, the Go and Rust code was current with or without rules.
+
 ## 0.58.0 · Dec 30 · Agents stop asking what you already answered
 
 **Before.** Four in ten of my messages answered a question from an agent, and about half of those questions needed no answer from me: "should I push this to staging?" I had written "ask less" in many places. Agents kept asking. The proof check had the opposite fault. It ran on every reply, so 23 of 30 replies it sent back had made no claim that anything worked.

@@ -10,6 +10,7 @@ Make the type checker reject bad states, so a reader trusts the types instead of
 
 | Rule | How |
 |---|---|
+| Know the runtime | Read the Python version the code ships on (the Dockerfile, then `requires-python`) before you pick syntax. Below 3.12 there is no `def first[T]` and no `type X = ...`. Below 3.11 there is no `TaskGroup`, `asyncio.timeout`, `datetime.UTC` or `StrEnum`. |
 | Signatures are typed | Every parameter and return of a function you write or change. `-> None` too. |
 | Outside data is parsed where it enters | Requests, webhooks, env, config, JSON and DB rows become a frozen `dataclass`, a pydantic model or a `TypedDict` at the boundary. Inside, pass the type, not a `dict`. |
 | `Any` stops at the boundary | The parse function may take `Any` or `object`. Nothing after it returns `Any`. |
@@ -22,4 +23,4 @@ Make the type checker reject bad states, so a reader trusts the types instead of
 | Suppressions name the rule | `# type: ignore[attr-defined]`, never a bare `# type: ignore`, which `ks check` sends back. |
 | When the framework types badly | Odoo models and similar ORMs: type the plain functions around them and leave the ORM calls alone. |
 
-Before you finish, run the repo's type checker (`ty check`, `mypy` or `pyright`, whichever its config names) and `ruff check` on the files you changed. With no config, use `uvx ruff check --select E,F,B,I <files>` and ignore hits on lines you didn't touch.
+Before you finish, run the repo's type checker (`ty check`, `mypy` or `pyright`, whichever its config names) and `ruff check` on the files you changed. With no config, use `uvx ruff check --target-version <py310, py312, ...> --select E,F,B,I,UP,ASYNC,DTZ,RUF006 <files>` and ignore hits on lines you didn't touch.
