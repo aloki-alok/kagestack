@@ -356,3 +356,23 @@ def test_outside_the_checkout_the_agent_is_told_to_go_there(repo, tmp_path):
 
     assert 'from inside that checkout' in run(repo, command, pull(repo), cwd=tmp_path)
     assert run(repo, f'cd {repo} && {command}', pull(repo), cwd=tmp_path) == ''
+
+
+def test_a_push_that_cannot_be_compared_needs_proof(repo):
+    git(repo, 'update-ref', '-d', 'refs/remotes/origin/main')
+
+    assert run(repo, 'git push origin work:main')
+
+
+def test_a_quoted_branch_name_reaches_github_whole(repo):
+    run(repo, 'gh pr merge "feat/a&b;c" --squash', pull(repo))
+
+    asked = (repo.parent / 'gh-asked').read_text()
+    assert asked.startswith('pr view feat/a&b;c --json')
+
+
+def test_staging_needs_no_proof_when_it_is_the_default_branch(repo):
+    git(repo, 'update-ref', 'refs/remotes/origin/staging', 'HEAD~1')
+    git(repo, 'symbolic-ref', 'refs/remotes/origin/HEAD', 'refs/remotes/origin/staging')
+
+    assert run(repo, 'gh pr merge 12', pull(repo, 'staging')) == ''
