@@ -1,38 +1,11 @@
 ```mermaid
 flowchart TD
-  A["Nov 18: first playbooks, ks check, blind evals, turn-end review"] --> B["Nov 19: sessions start with the right playbook"]
-  B --> C["Nov 21: comment cleanup, pages for readers"]
-  C --> D["Nov 22: decide instead of asking, ks check on every commit"]
-  D --> E["Nov 24: reviewer finds rebuilt code, handoff, garden"]
-  E --> F["Nov 25: agents queue the merge and wait in the background"]
-  F --> G["Nov 26: ks check reads yaml, css and shell comments, ks stuck says why a pull request waits, big features run as sprints"]
-  G --> H["Nov 26: risky diffs get reviewers on two models, long runs keep a decision log"]
-  H --> I["Nov 28: ks check sends back swallowed errors, any and deep nesting, ks pr-watch waits on a pull request, TypeScript and Python rules"]
-  I --> J["Nov 30: ks check sends back a broad except that hides the error"]
-  J --> K["Dec 7: proof and review are gates, not reminders"]
-  K --> L["Dec 7: what the commits touch picks the reviewer"]
-  L --> M["Dec 7: proof is judged, not just present"]
-  M --> N["Dec 9: playbooks are offered, not forced, and ks check sends back caps boosters"]
-  N --> O["Dec 9: asks before prod reach the user, reports lead with what users see"]
-  O --> P["Dec 9: a message holding an API key stops before it is sent"]
-  P --> Q["Dec 9: frontend rules load when an agent edits UI files"]
-  Q --> R["Dec 9: ks check reads Go comments"]
-  R --> S["Dec 9: files ks setup writes pass ks check"]
-  S --> T["Dec 11: ks proof finds the verdict past a greeting"]
-  T --> U["Dec 14: ks check sends back new lint warnings"]
-  U --> V["Dec 22: fewer interruptions and proof tied to the checkout"]
-  V --> W["Dec 22: ks weekly compares hook activity across two weeks"]
-  W --> X["Dec 22: agents check authority before acting"]
-  X --> Y["Dec 22: weekly reports count question endings"]
-  Y --> Z["Dec 22: long chats continue in place"]
-  Z --> AA["Dec 22: track errors on identical retries"]
-  AA --> AB["Dec 23: separate interruptions from prompts"]
-  AB --> AC["Dec 23: coordinate review notifications"]
-  AC --> AD["Dec 27: long sleeps go to the background"]:::check
-  AD --> AE["Dec 27: a bug gets its check the first time"]
-  AE --> AF["Dec 28: memory notes get a check"]:::check
-  AF --> AG["Dec 28: your own command rules run as a check"]:::check
-  AG --> AH["Dec 29: a file that becomes a link no longer stops ks check"]:::check
+  N0["Nov 18: the first playbooks"]
+  N1["Nov 22:<br/>ks check runs on every commit"]
+  N2["Dec 7:<br/>work needs a review and proof"]:::check
+  N3["Dec 22: fewer interruptions"]
+  N4["Dec 30:<br/>agents stop asking what you answered"]
+  N0 --> N1 --> N2 --> N3 --> N4
 ```
 
 # Changes, release by release
@@ -81,7 +54,7 @@ Run `python -m pytest -q tests/test_wait_hook.py` to see each case.
 
 ## 0.54.1 · Dec 23 · Keep review comments visible across conflicts
 
-[Replay the two watcher tests](https://aloki-alok.github.io/kagestack/loop.html) to compare the old and new behavior.
+[See both bugs before and after](https://aloki-alok.github.io/kagestack/loop.html) to compare the old and new behavior.
 
 When a conflict took priority, `ks pr-watch` used to remember comments it never showed. Two watchers could also report the same comment. Watchers using the same local cache now coordinate delivery. After the conflict clears, the next watch can report an unseen comment that remains open. A new reply still gets through.
 

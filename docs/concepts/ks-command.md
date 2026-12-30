@@ -1,10 +1,9 @@
 ```mermaid
-flowchart LR
-  SETUP["ks setup"] --> TOML["kagestack.toml: install, lint and test commands"]
-  TOML --> CI["ks ci: runs them, then ks check"]
-  HOOK["ks git-hook"] --> CHECK["ks check on every commit"]
-  CI --> CHECK
-  DOC["ks doctor"] -.->|checks| TOML
+flowchart TD
+  N0["ks setup finds your<br/>lint and test commands"]
+  N1["ks git-hook checks<br/>every commit"]:::check
+  N2["ks ci adds lint and tests<br/>on the pull request"]:::check
+  N0 --> N1 --> N2
 ```
 
 # The ks command

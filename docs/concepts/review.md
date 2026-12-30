@@ -1,12 +1,11 @@
 ```mermaid
 flowchart TD
-  W["Agent commits work"] --> E["Turn ends"]
-  E --> R["Fresh reviewer: your request and the commit range, nothing else"]:::check
-  R --> F["Findings it proved with a command"]
-  F --> FIX["Agent fixes each one with a test"]
-  F --> WHY["Or gives a reason to dismiss it"]
-  FIX --> DONE["Reply to you"]:::you
-  WHY --> DONE
+  N0["The agent commits its work"]
+  N1["A fresh reviewer reads your<br/>request and the commits"]:::check
+  N2["It reports only what it proved"]
+  N3["The agent fixes each<br/>finding, or says why not"]
+  N4["Reply to you"]:::you
+  N0 --> N1 --> N2 --> N3 --> N4
 ```
 
 # How work gets reviewed

@@ -1,14 +1,10 @@
 ```mermaid
-flowchart LR
-  ASK["Your ask"]:::you --> MAP["Session map: kind of task"]
-  MAP --> BUG["Something broken: bug-fix"]
-  MAP --> FEAT["New behavior: feature"]
-  MAP --> REF["Cleanup: refactor"]
-  MAP --> MORE["... 12 more"]
-  BUG --> STEPS["Steps, each ending in proof"]:::check
-  FEAT --> STEPS
-  REF --> STEPS
-  MORE --> STEPS
+flowchart TD
+  N0["You ask for something"]:::you
+  N1["The session map names<br/>the kind of task"]
+  N2["The agent loads that playbook"]
+  N3["Each step ends in proof"]:::check
+  N0 --> N1 --> N2 --> N3
 ```
 
 # Playbooks

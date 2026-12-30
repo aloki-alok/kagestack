@@ -1,10 +1,10 @@
 ```mermaid
-flowchart LR
-  IDEA["A new playbook or rule"] --> BLIND["A fresh agent builds real-looking tasks, blind"]
-  BLIND --> RUNS["5 runs with it, 5 without, same model"]
-  RUNS --> WIN{"Wins an outcome by 4 of 5 runs?"}
-  WIN -->|yes| SHIP["Ships"]:::check
-  WIN -->|no| TIE["Tie: not shipped, written down"]:::stop
+flowchart TD
+  N0["A new playbook or rule"]
+  N1["A fresh agent builds tasks, blind"]
+  N2["5 runs with it, 5 without"]:::check
+  N3["It ships only if it wins by 4 of 5"]:::check
+  N0 --> N1 --> N2 --> N3
 ```
 
 # How a change earns its place
