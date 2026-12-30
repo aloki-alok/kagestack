@@ -28,6 +28,9 @@ GLOBAL_VALUES = {'-C', '-c', '-R', '--repo', '--git-dir', '--work-tree'}
 DUPLICATED_OUTPUT = re.compile(r'\d*>&\d')
 REDIRECT = re.compile(r'\d*(?:>>?|<)(.*)')
 ASSIGNMENT = re.compile(r'(\w+)=(.*)', re.S)
+QUOTED = re.compile(r'"(?:\\.|[^"\\])*"|\'[^\']*\'|\\.', re.S)
+HIDDEN = {ord(char): 0xE000 + ord(char) for char in '<>;&|()\n'}
+SHOWN = {hidden: char for char, hidden in HIDDEN.items()}
 MERGE_VALUES = {'-t', '--subject', '-b', '--body', '-F', '--body-file'} | {
     '-A',
     '--author-email',
@@ -85,18 +88,18 @@ def verdict_of(path: Path) -> str:
 
 
 def split_commands(text: str) -> list[list[str]]:
-    plain = without_comments(without_heredoc_bodies(text))
+    plain = without_comments(without_heredoc_bodies(text)).replace('\\\n', ' ')
+    plain = QUOTED.sub(lambda quoted: quoted[0].translate(HIDDEN), plain)
     plain = DUPLICATED_OUTPUT.sub(' ', plain).replace('&>', '>')
     lexer = shlex.shlex(
-        plain.replace('\\\n', ' ').replace('\n', ' ; '),
-        posix=True,
-        punctuation_chars=';&|()',
+        plain.replace('\n', ' ; '), posix=True, punctuation_chars=';&|()'
     )
     lexer.whitespace_split = True
     lexer.commenters = ''
     commands: list[list[str]] = [[]]
     for word in lexer:
-        if set(word) <= set(';&|()'):
+        if word and set(word) <= set(';&|()'):
+            commands.extend([paren] for paren in word if paren in '()')
             commands.append([])
         else:
             commands[-1].append(word)
@@ -112,7 +115,7 @@ def without_redirects(words: list[str]) -> list[str]:
         elif redirect:
             skip = not redirect[1]
         else:
-            kept.append(word)
+            kept.append(word.translate(SHOWN))
     return kept
 
 
@@ -148,24 +151,34 @@ def entered(folder: str, named: str) -> str:
 
 
 def read_commands(text: str, folder: str) -> list[Command]:
-    found = []
+    found, outer, carried = [], [], ''
     for raw in split_commands(text):
+        if raw == ['(']:
+            outer.append(folder)
+        elif raw == [')'] and outer:
+            folder = outer.pop()
         words, reason = without_wrappers(raw)
         if not words:
+            carried = reason or carried
             continue
         words = [os.path.basename(words[0]), *words[1:]]
         if words[0] == 'cd':
+            carried = reason or carried
             for named in positional(words[1:], set())[:1]:
                 folder = entered(folder, named)
         elif words[0] in SHELLS and len(words) > 2 and words[1].endswith('c'):
             inner = read_commands(words[2], folder)
-            found.extend(replace(each, reason=each.reason or reason) for each in inner)
+            found.extend(
+                replace(each, reason=each.reason or reason or carried) for each in inner
+            )
         elif words[0] in ('git', 'gh'):
             words, options = without_global_options(words)
             inside = folder
             if '-C' in options:
                 inside = entered(folder, options[options.index('-C') + 1])
-            found.append(Command([*words, *repo_named(options)], reason, inside))
+            found.append(
+                Command([*words, *repo_named(options)], reason or carried, inside)
+            )
     return found
 
 
@@ -227,6 +240,14 @@ def bare_target(inside: tuple[str, str], current: str) -> str:
     return tracked.partition('/')[2] or current
 
 
+def files_since(lives: list[str], head: str, inside: tuple[str, str]) -> list[str]:
+    for live in lives:
+        diff = gate.run_git(*inside, 'diff', '--name-only', f'{live}...{head}')
+        if diff is not None and diff.returncode == 0:
+            return diff.stdout.splitlines()
+    return lives
+
+
 def pushed_changes(command: Command) -> list[Change]:
     words = command.words[2:]
     if {'--delete', '-d', '--dry-run', '-n'} & set(words):
@@ -244,11 +265,9 @@ def pushed_changes(command: Command) -> list[Change]:
         if not source or not LIVE.fullmatch(branch):
             continue
         head = gate.git(*inside, 'rev-parse', '--verify', f'{source}^{{commit}}')
-        live = f'{remote}/{branch}'
         if head:
-            diff = gate.run_git(*inside, 'diff', '--name-only', f'{live}...{head}')
-            known = diff is not None and diff.returncode == 0
-            changes.append(Change(head, diff.stdout.splitlines() if known else [live]))
+            lives = [f'{remote}/{branch}', f'origin/{branch}']
+            changes.append(Change(head, files_since(lives, head, inside)))
     return changes
 
 
@@ -278,7 +297,7 @@ def send_back(head: str) -> None:
         'of that commit, drive the change the way a user does, then prove it with '
         f'`{run}` (ks runs the command itself) or `{shot}`. A fresh judge checks the '
         'evidence against the outcome, and only a pass counts. Then run this command '
-        'again, and put the proof in your final report. If you cannot prove it, put '
+        'again from inside that checkout, and put the proof in your final report. If you cannot prove it, put '
         'KS_NOT_VERIFIED="<why>" before the command and say so in the final report. '
         'Staging needs no proof. KS_PROOF=0 turns this off.'
     )

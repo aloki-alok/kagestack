@@ -243,6 +243,7 @@ def test_input_of_the_wrong_shape_is_ignored(repo, event):
         'echo $((1<<n))\ngit push origin main',
         'git push heroku main',
         'git push origin work main',
+        '(cd / && ls) && git push origin main',
     ],
 )
 def test_a_push_is_seen_however_it_is_written(repo, command):
@@ -261,6 +262,9 @@ def test_a_push_is_seen_however_it_is_written(repo, command):
         'timeout 60 gh pr merge 12',
         'cd "$NOWHERE" && gh pr merge 12 -R o/r',
         'gh pr merge -st "subject" 12',
+        'gh pr merge --squash --body "" 12',
+        'gh pr merge --body "<b>x</b> (y); z" 12',
+        "gh pr merge --body 'a\nb' 12",
     ],
 )
 def test_a_merge_is_seen_however_it_is_written(repo, command):
@@ -287,6 +291,7 @@ def test_a_push_follows_the_branch_git_would_push_to(repo):
         'git push --dry-run origin main',
         'cat <<EOF\ngit push origin main\nEOF',
         'git push -o ci.skip origin work',
+        'grep -n "|" git push origin main',
     ],
 )
 def test_a_command_that_ships_nothing_is_left_alone(repo, command):
@@ -327,3 +332,27 @@ def test_git_dash_c_names_the_folder(repo, tmp_path):
     commit(repo, 'direct.py')
 
     assert run(repo, f'git -C {repo} push origin main', cwd=tmp_path)
+
+
+def test_a_reason_before_cd_covers_the_merge_after_it(repo, tmp_path):
+    reason = f'KS_NOT_VERIFIED="no data" cd {repo} && gh pr merge 12'
+
+    assert run(repo, reason, pull(repo), cwd=tmp_path) == ''
+    assert run(repo, 'KS_NOT_VERIFIED=x gh pr view 1; gh pr merge 12', pull(repo))
+
+
+@pytest.mark.parametrize('remote', ['mirror', 'https://host/r.git'])
+def test_a_push_to_an_unknown_remote_is_compared_with_origin(repo, remote):
+    git(repo, 'checkout', '-q', 'main')
+    assert run(repo, f'git push {remote} main') == ''
+
+    commit(repo, 'direct.py')
+    assert run(repo, f'git push {remote} main')
+
+
+def test_outside_the_checkout_the_agent_is_told_to_go_there(repo, tmp_path):
+    prove(repo)
+    command = 'gh pr merge 12 -R o/r'
+
+    assert 'from inside that checkout' in run(repo, command, pull(repo), cwd=tmp_path)
+    assert run(repo, f'cd {repo} && {command}', pull(repo), cwd=tmp_path) == ''
