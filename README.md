@@ -46,13 +46,15 @@ each claude code session starts with a short map from kinds of task to playbooks
 
 ## review when a turn ends
 
-when a turn ends on commits made this session, it can't finish until a fresh agent has reviewed them and claude saved the report with `ks reviewed <file>`. claude fixes what the review confirms, and a fix gets its own review. it runs in unattended sessions too. if no review can run, the reply has to say "not reviewed". the same goes for proof: `ks proof --done-when "<outcome>" --run "<command>"` runs the command itself at the commit, or takes a screenshot or report, and a fresh judge checks it against the outcome. only a pass counts, or the reply says "not verified". `KS_REVIEW=0` and `KS_PROOF=0` turn them off.
+when a turn ends on commits made this session, it can't finish until a fresh agent has reviewed them and claude saved the report with `ks reviewed <file>`. claude fixes what the review confirms, and a fix gets its own review. it runs in unattended sessions too. if no review can run, the reply has to say "not reviewed". proof is checked later, when the work goes live. a `gh pr merge` or a push to `main`, `master` or `production` is sent back until that commit has proof, and merges into staging are free. `ks proof --done-when "<outcome>" --run "<command>"` runs the command itself at the commit, or takes a screenshot or report, and a fresh judge checks it against the outcome. only a pass counts. if something can't be proven, put `KS_NOT_VERIFIED="why"` before the command, so the reason is on record. `KS_REVIEW=0` and `KS_PROOF=0` turn them off.
 
 ## when the agent asks
 
 the agent checks the request, the target, who would be affected and what it could undo. it handles authorized reversible steps and checks the result. if it needs permission or a fact it can't verify, it pauses that step and continues independent work. see [the decision rules](src/ks/principles.md).
 
-these are instructions for the agent. keep access controls and required approvals in place. the old question filter and its `KS_DECIDE` switch are retired.
+write who decides what in `~/.config/kagestack/decide.md`: the steps an agent does by itself, and the steps you decide. when a reply ends in a question, a small judge checks it against that file. a question your file already answers goes back to the agent, once. if the judge is unsure, slow or missing, you see the question. with no file, nothing runs. `KS_DECIDE=0` turns it off.
+
+this grants no access. keep access controls and required approvals in place.
 
 ## keeps secrets out of the chat
 

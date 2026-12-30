@@ -1,310 +1,225 @@
 import json
 import os
-import shlex
 import subprocess
-import sys
-import time
 from pathlib import Path
 
 import pytest
-from test_proof_command import judge_env
+from test_proof_command import judge_env, ks_proof
 
 HOOK = Path(__file__).parent.parent / 'hooks/proof.py'
-KS = Path(sys.executable).parent / 'ks'
+FAKE_GH = """#!/usr/bin/env python3
+import json, os, sys
+open(os.environ['GH_ASKED'], 'a').write(' '.join(sys.argv[1:]) + '\\n')
+if not os.environ.get('GH_PR'):
+    sys.exit(1)
+print(os.environ['GH_PR'])
+"""
 
 
 def git(repo, *args):
     return subprocess.run(
-        ['git', '-C', repo, *args], check=True, capture_output=True, text=True
+        ['git', '-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t', *args],
+        check=True,
+        capture_output=True,
+        text=True,
     ).stdout.strip()
 
 
-OLD = {
-    'GIT_COMMITTER_DATE': '2020-01-01T00:00:00',
-    'GIT_AUTHOR_DATE': '2020-01-01T00:00:00',
-}
-
-
-def commit(repo, name, env=None):
+def commit(repo, name):
     (repo / name).write_text(name)
     git(repo, 'add', name)
-    subprocess.run(
-        ['git', '-C', repo, '-c', 'user.name=t', '-c', 'user.email=t@t']
-        + ['commit', '-qm', name],
-        check=True,
-        capture_output=True,
-        env={**os.environ, **(env or {})},
-    )
+    git(repo, 'commit', '-qm', name)
 
 
-def branch_with_work(tmp_path):
+@pytest.fixture
+def repo(tmp_path):
     repo = tmp_path / 'repo'
     git(tmp_path, 'init', '-q', '-b', 'main', str(repo))
-    commit(repo, 'base', OLD)
+    commit(repo, 'base.py')
     git(repo, 'update-ref', 'refs/remotes/origin/main', 'HEAD')
     git(repo, 'checkout', '-qb', 'work')
-    commit(repo, 'change', OLD)
+    commit(repo, 'change.py')
     return repo
 
 
-def stop(repo, message, active=False, env=None):
-    clean = {k: v for k, v in os.environ.items() if not k.startswith(('KS_', 'XDG_'))}
-    event = {
-        'hook_event_name': 'Stop',
-        'stop_hook_active': active,
-        'last_assistant_message': message,
-    }
-    return subprocess.run(
+def pull(repo, base='main', files=('change.py',)):
+    head = git(repo, 'rev-parse', 'HEAD')
+    paths = [{'path': path} for path in files]
+    return json.dumps({'headRefOid': head, 'baseRefName': base, 'files': paths})
+
+
+def run(repo, command, pr='', cwd=None, env=None):
+    fake = repo.parent / 'gh-bin/gh'
+    fake.parent.mkdir(exist_ok=True)
+    fake.write_text(FAKE_GH)
+    fake.chmod(0o755)
+    event = {'tool_name': 'Bash', 'tool_input': {'command': command}}
+    result = subprocess.run(
         ['python3', HOOK],
         input=json.dumps(event),
-        cwd=repo,
+        cwd=cwd or repo,
         capture_output=True,
         text=True,
         check=True,
-        env={**clean, **(env or {})},
-    ).stdout
+        env={
+            **os.environ,
+            'PATH': f'{fake.parent}{os.pathsep}{os.environ["PATH"]}',
+            'GH_ASKED': str(repo.parent / 'gh-asked'),
+            'GH_PR': pr,
+            **(env or {}),
+        },
+    )
+    if not result.stdout:
+        return ''
+    served = json.loads(result.stdout)['hookSpecificOutput']
+    assert served['permissionDecision'] == 'deny'
+    return served['permissionDecisionReason']
 
 
-def save_proof(repo, tmp_path):
-    shot = tmp_path / 'shot.png'
+def prove(repo):
+    shot = repo.parent / 'shot.png'
     shot.write_bytes(b'png')
-    return subprocess.run(
-        [KS, 'proof', '--done-when', 'the export works', shot],
-        cwd=repo,
-        capture_output=True,
-        text=True,
-        check=True,
-        env=judge_env(tmp_path),
+    result = ks_proof(
+        repo, judge_env(repo.parent), '--done-when', 'the export works', str(shot)
     )
-
-
-def sent_back(output):
-    served = json.loads(output)
-    assert served['decision'] == 'block'
-    return served['reason']
-
-
-def test_only_a_live_proof_allows_a_status_update(tmp_path):
-    repo = branch_with_work(tmp_path)
-    message = 'Proof is still running.'
-    assert sent_back(stop(repo, message))
-    probe = tmp_path / 'probe.py'
-    probe.write_text(
-        f'import sys\nsys.path.insert(0, {str(Path(__file__).parent)!r})\n'
-        'from test_proof_hook import stop, sent_back\n'
-        f'assert stop(".", {message!r}) == ""\n'
-        'assert sent_back(stop(".", "Fixed. Proof is still running."))\n'
-    )
-    result = subprocess.run(
-        [
-            KS,
-            'proof',
-            '--done-when',
-            'only the status gets through',
-            '--run',
-            shlex.join([sys.executable, str(probe)]),
-        ],
-        cwd=repo,
-        capture_output=True,
-        text=True,
-        env=judge_env(tmp_path, 'FAIL'),
-    )
-
-    assert 'judge did not pass' in result.stderr
-    assert sent_back(stop(repo, message))
-
-
-def test_done_claim_on_new_commits_without_proof_is_sent_back(tmp_path):
-    repo = branch_with_work(tmp_path)
-
-    assert 'ks proof' in sent_back(stop(repo, 'Fixed, the export now works.'))
-
-
-def test_saved_proof_for_head_lets_the_claim_through(tmp_path):
-    repo = branch_with_work(tmp_path)
-    save_proof(repo, tmp_path)
-
-    assert stop(repo, 'Done. Screenshot attached.') == ''
-
-
-def test_proof_from_an_earlier_commit_does_not_count(tmp_path):
-    repo = branch_with_work(tmp_path)
-    save_proof(repo, tmp_path)
-    commit(repo, 'later')
-
-    assert sent_back(stop(repo, 'Shipped.'))
-
-
-def test_claim_is_sent_back_again_on_the_second_stop(tmp_path):
-    repo = branch_with_work(tmp_path)
-
-    assert sent_back(stop(repo, 'Merged and deployed.', active=True))
-
-
-def test_branch_with_no_new_commits_finishes(tmp_path):
-    repo = branch_with_work(tmp_path)
-    git(repo, 'checkout', '-q', 'main')
-
-    assert stop(repo, 'Done.') == ''
-
-
-def test_outside_a_git_repo_finishes(tmp_path):
-    assert stop(tmp_path, 'Done.') == ''
-
-
-def test_switch_turns_it_off(tmp_path):
-    repo = branch_with_work(tmp_path)
-
-    assert stop(repo, 'Done.', env={'KS_PROOF': '0'}) == ''
-
-
-def test_a_file_dropped_in_the_proof_folder_is_not_proof(tmp_path):
-    repo = branch_with_work(tmp_path)
-    head = git(repo, 'rev-parse', 'HEAD')
-    folder = repo / '.git/kagestack-proof' / head
-    folder.mkdir(parents=True)
-    (folder / 'shot.png').write_bytes(b'png')
-
-    assert sent_back(stop(repo, 'Done.'))
+    assert result.returncode == 0, result.stderr
 
 
 @pytest.mark.parametrize(
-    'reply',
+    'command',
     [
-        'Shipped it.',
-        'Deployed to staging.',
-        'Tests are done, 3 failed.',
-        'Read the logs. The cause is the reaper TTL.',
+        'gh pr merge 12 --squash',
+        'gh pr merge --auto --squash',
+        'git fetch && gh pr merge 12 -R o/r --merge',
+        'sleep 1; GH_TOKEN=x gh pr merge 12',
     ],
 )
-def test_any_reply_on_unproven_commits_is_sent_back_whatever_its_words(tmp_path, reply):
-    repo = branch_with_work(tmp_path)
-
-    assert sent_back(stop(repo, reply))
+def test_a_merge_without_proof_is_sent_back(repo, command):
+    assert 'ks proof' in run(repo, command, pull(repo))
 
 
-def test_an_empty_proof_folder_is_not_proof(tmp_path):
-    repo = branch_with_work(tmp_path)
-    head = git(repo, 'rev-parse', 'HEAD')
-    (repo / '.git/kagestack-proof' / head).mkdir(parents=True)
+def test_a_merge_with_proof_goes_through(repo):
+    prove(repo)
 
-    assert sent_back(stop(repo, 'Done.'))
+    assert run(repo, 'gh pr merge 12 --squash', pull(repo)) == ''
 
 
-def test_not_verified_always_finishes_so_the_agent_can_escape(tmp_path):
-    repo = branch_with_work(tmp_path)
+def test_proof_from_an_earlier_commit_does_not_count(repo):
+    prove(repo)
+    commit(repo, 'later.py')
 
-    assert stop(repo, 'Not verified: the fix is merged but I had no data.') == ''
+    assert run(repo, 'gh pr merge 12', pull(repo))
 
 
-@pytest.mark.parametrize('event', ['[]', 'null', '{"last_assistant_message": 5}'])
-def test_input_of_the_wrong_shape_finishes(tmp_path, event):
-    repo = branch_with_work(tmp_path)
+@pytest.mark.parametrize('base', ['staging', 'staging-v2'])
+def test_a_merge_into_staging_needs_no_proof(repo, base):
+    assert run(repo, 'gh pr merge 12 --admin', pull(repo, base)) == ''
+
+
+def test_a_merge_of_only_text_needs_no_proof(repo):
+    assert run(repo, 'gh pr merge 12', pull(repo, files=['a.md', 'b.rst'])) == ''
+    assert run(repo, 'gh pr merge 12', pull(repo, files=['a.md', 'b.py']))
+
+
+def test_the_pull_request_named_in_the_command_is_the_one_checked(repo):
+    run(repo, 'gh pr merge 12 --squash -R o/r --subject "a b"', pull(repo))
+    run(repo, 'gh pr merge --repo=o/r feat/x --delete-branch', pull(repo))
+
+    asked = (repo.parent / 'gh-asked').read_text().splitlines()
+    assert asked[0].startswith('pr view 12 -R o/r --json')
+    assert asked[1].startswith('pr view feat/x -R o/r --json')
+
+
+def test_proof_is_looked_up_in_the_folder_the_command_enters(repo, tmp_path):
+    prove(repo)
+
+    command = f'cd {repo} && gh pr merge 12'
+    assert run(repo, command, pull(repo), cwd=tmp_path) == ''
+
+
+def test_a_pull_request_that_cannot_be_read_is_left_to_gh(repo):
+    assert run(repo, 'gh pr merge 12', '') == ''
+
+
+@pytest.mark.parametrize(
+    'command',
+    [
+        'git push origin HEAD:main',
+        'git push -q origin work:refs/heads/master',
+        'git add . && git push --force-with-lease origin +HEAD:Production',
+    ],
+)
+def test_a_direct_push_to_a_live_branch_needs_proof(repo, command):
+    assert 'ks proof' in run(repo, command)
+    prove(repo)
+    assert run(repo, command) == ''
+
+
+def test_a_bare_push_counts_as_the_current_branch(repo):
+    assert run(repo, 'git push') == ''
+    git(repo, 'checkout', '-q', 'main')
+    commit(repo, 'direct.py')
+
+    assert run(repo, 'git push')
+    assert run(repo, 'git push origin main')
+
+
+def test_a_push_with_nothing_new_or_only_text_goes_through(repo):
+    git(repo, 'checkout', '-q', 'main')
+    assert run(repo, 'git push origin main') == ''
+    commit(repo, 'notes.md')
+
+    assert run(repo, 'git push origin main') == ''
+
+
+@pytest.mark.parametrize(
+    'command',
+    [
+        'git push origin work',
+        'git push origin HEAD:staging',
+        'git push origin v1.2.0',
+        'git push origin --delete main-old',
+        'gh pr view 12',
+        'echo "gh pr merge 12"',
+        "git commit -m 'gh pr merge 12'",
+    ],
+)
+def test_other_commands_are_left_alone(repo, command):
+    assert run(repo, command, pull(repo)) == ''
+
+
+def test_a_stated_reason_lets_an_unproven_merge_through(repo):
+    reason = 'KS_NOT_VERIFIED="no carrier in the sandbox"'
+
+    assert run(repo, f'{reason} gh pr merge 12', pull(repo)) == ''
+    assert run(repo, 'KS_NOT_VERIFIED="" gh pr merge 12', pull(repo))
+
+
+def test_the_switch_turns_it_off(repo):
+    assert run(repo, 'gh pr merge 12', pull(repo), env={'KS_PROOF': '0'}) == ''
+
+
+@pytest.mark.parametrize(
+    ('verdict', 'counts'),
+    [
+        ('', False),
+        ('FAIL', False),
+        ('PASSED', False),
+        ('Ryu,\nPASS: it works.', True),
+    ],
+)
+def test_only_a_saved_pass_is_proof(repo, verdict, counts):
+    folder = repo / '.git/kagestack-proof' / git(repo, 'rev-parse', 'HEAD')
+    folder.mkdir(parents=True)
+    (folder / 'shot.png').write_bytes(b'png')
+    (folder / 'run-1.json').write_text(json.dumps({'verdict': verdict}))
+
+    assert (run(repo, 'gh pr merge 12', pull(repo)) == '') is counts
+
+
+@pytest.mark.parametrize('event', ['[]', 'null', '{"tool_input": 5}', 'x'])
+def test_input_of_the_wrong_shape_is_ignored(repo, event):
     result = subprocess.run(
         ['python3', HOOK], input=event, cwd=repo, capture_output=True, text=True
     )
-
     assert (result.returncode, result.stdout) == (0, '')
-
-
-def run_hook(cwd, cache, event, *args):
-    return subprocess.run(
-        ['python3', HOOK, *args],
-        input=json.dumps(event),
-        cwd=cwd,
-        capture_output=True,
-        text=True,
-        check=True,
-        env={**os.environ, 'XDG_CACHE_HOME': str(cache)},
-    ).stdout
-
-
-def prompt(cwd, cache, session='s1'):
-    return subprocess.run(
-        ['python3', HOOK.parent / 'gate.py'],
-        input=json.dumps({'session_id': session}),
-        cwd=cwd,
-        capture_output=True,
-        text=True,
-        check=True,
-        env={**os.environ, 'XDG_CACHE_HOME': str(cache)},
-    ).stdout
-
-
-def stop_in_session(repo, cache, message, session='s1'):
-    event = {'session_id': session, 'last_assistant_message': message}
-    return run_hook(repo, cache, event)
-
-
-def test_commits_from_before_the_session_are_not_gated(tmp_path):
-    repo = branch_with_work(tmp_path)
-    assert prompt(repo, tmp_path / 'cache') == ''
-
-    assert stop_in_session(repo, tmp_path / 'cache', 'The cause is the TTL.') == ''
-
-
-def test_a_commit_made_during_the_session_is_gated(tmp_path):
-    repo = branch_with_work(tmp_path)
-    prompt(repo, tmp_path / 'cache')
-    commit(repo, 'mine')
-
-    assert sent_back(stop_in_session(repo, tmp_path / 'cache', 'Shipped it.'))
-
-
-def test_a_repo_entered_after_the_first_prompt_is_still_gated(tmp_path):
-    repo = branch_with_work(tmp_path)
-    prompt(tmp_path, tmp_path / 'cache')
-    started = tmp_path / 'cache/kagestack/sessions/s1'
-    started.write_text(str(int(time.time()) - 100))
-    stamp = f'@{int(time.time()) - 50}'
-    commit(repo, 'mine', {'GIT_COMMITTER_DATE': stamp, 'GIT_AUTHOR_DATE': stamp})
-    prompt(repo, tmp_path / 'cache')
-
-    assert sent_back(stop_in_session(repo, tmp_path / 'cache', 'Shipped it.'))
-
-
-def test_checking_out_an_older_branch_is_not_gated(tmp_path):
-    repo = branch_with_work(tmp_path)
-    git(repo, 'checkout', '-q', 'main')
-    git(repo, 'checkout', '-qb', 'other')
-    commit(repo, 'theirs', OLD)
-    prompt(repo, tmp_path / 'cache')
-    git(repo, 'checkout', '-q', 'work')
-
-    assert stop_in_session(repo, tmp_path / 'cache', 'Read it.') == ''
-
-
-def test_another_sessions_start_does_not_count(tmp_path):
-    repo = branch_with_work(tmp_path)
-    prompt(repo, tmp_path / 'cache', session='other')
-
-    assert sent_back(stop_in_session(repo, tmp_path / 'cache', 'Shipped it.'))
-
-
-def test_unwritable_cache_never_breaks_a_prompt(tmp_path):
-    cache = tmp_path / 'cache'
-    cache.write_text('a file, not a folder')
-
-    assert prompt(tmp_path, cache) == ''
-
-
-def test_a_record_without_a_pass_verdict_is_not_proof(tmp_path):
-    repo = branch_with_work(tmp_path)
-    head = git(repo, 'rev-parse', 'HEAD')
-    folder = repo / '.git/kagestack-proof' / head
-    folder.mkdir(parents=True)
-    (folder / 'run-1.json').write_text('')
-    (folder / 'run-2.json').write_text('{"verdict": "FAIL"}')
-    (folder / 'run-3.json').write_text('{"verdict": "PASSED"}')
-
-    assert sent_back(stop(repo, 'Done.'))
-
-
-def test_a_pass_verdict_after_a_greeting_line_is_proof(tmp_path):
-    repo = branch_with_work(tmp_path)
-    head = git(repo, 'rev-parse', 'HEAD')
-    folder = repo / '.git/kagestack-proof' / head
-    folder.mkdir(parents=True)
-    (folder / 'run-1.json').write_text('{"verdict": "Ryu,\\nPASS: it works."}')
-
-    assert stop(repo, 'Done.') == ''

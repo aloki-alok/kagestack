@@ -86,7 +86,7 @@ def hook_group(event):
         command = info['command']
         if command.startswith('python3 "${CLAUDE_PLUGIN_ROOT}/hooks/'):
             scripts.add(command.split('/')[-1].removesuffix('"'))
-    if {'proof.py', 'review.py'} <= scripts:
+    if 'review.py' in scripts and scripts & {'proof.py', 'decide.py'}:
         return 'with_decide' if 'decide.py' in scripts else 'without_decide'
     return None
 
