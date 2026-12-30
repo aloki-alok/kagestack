@@ -1,21 +1,12 @@
 ```mermaid
-sequenceDiagram
-  participant S as Session
-  participant K as kagestack
-  S->>K: starts
-  K-->>S: playbook map, decision rules and how to report
-  S->>K: gets a message from you
-  K-->>S: stops it if it holds an API key
-  S->>K: starts a subagent
-  K-->>S: worker rules for that subagent
-  S->>K: runs a shell command
-  K-->>S: sends a foreground wait loop to the background, or names what to run instead
-  S->>K: edits a file
-  K-->>S: sends back a new comment, skipped test or long function
-  S->>K: ends a turn
-  K-->>S: check review for new commits, and any closing question
-  S->>K: resumes after its third compaction
-  K-->>S: check progress and continue in this chat
+flowchart TD
+  N0["Session starts:<br/>the playbook map loads"]
+  N1["You send a message:<br/>API keys are stopped"]:::check
+  N2["A command runs:<br/>long waits go to the background"]
+  N3["A file is edited:<br/>comments and skipped tests go back"]:::check
+  N4["A turn ends:<br/>new commits need a review"]:::check
+  N5["Work goes live: it needs proof"]:::check
+  N0 --> N1 --> N2 --> N3 --> N4 --> N5
 ```
 
 # What runs on its own

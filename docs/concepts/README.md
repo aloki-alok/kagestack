@@ -1,15 +1,10 @@
 ```mermaid
 flowchart TD
-  ASK["You ask for something"]:::you --> START["Session starts: pick the playbook for the job"]
-  START --> PB["Playbook: steps that each end in proof"]
-  PB --> EDIT["Each edit"]
-  EDIT -->|new comment, skipped test, function over 60 lines| BACK["Sent back to the agent"]:::stop
-  EDIT --> COMMIT["Commits"]
-  COMMIT --> END["Turn ends"]
-  END -->|new commits| REV["A fresh reviewer reads them"]:::check
-  START --> DEC["Check authority and what can be undone"]
-  END --> YOU["Reply to you"]:::you
-  LONG["Third compaction"]:::check -.-> CHECK["Check progress and continue in this chat"]
+  ASK["You ask for something"]:::you --> PB["The agent picks a playbook"]
+  PB --> EDIT["Each edit is checked"]
+  EDIT --> REV["A fresh reviewer reads it"]:::check
+  REV --> PROOF["Proof before it goes live"]:::check
+  PROOF --> YOU["Reply to you"]:::you
 ```
 
 # How kagestack works
