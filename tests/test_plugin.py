@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import shlex
 import subprocess
@@ -121,19 +122,23 @@ def test_stop_hooks_preserve_a_question_required_by_the_user(tmp_path):
             cwd=tmp_path,
             text=True,
             check=True,
+            env={**os.environ, 'XDG_CONFIG_HOME': str(tmp_path)},
         )
         assert result.stdout == ''
 
 
-def test_only_review_and_proof_gate_the_end_of_a_turn():
+def test_review_and_decide_gate_a_turn_and_proof_gates_going_live():
     hooks = json.loads((ROOT / 'hooks/hooks.json').read_text())['hooks']
 
     commands = [hook['command'] for hook in hooks['Stop'][0]['hooks']]
     assert commands == [
         'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/review.py"',
-        'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/proof.py"',
+        'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/decide.py"',
     ]
+    before = [hook['command'] for hook in hooks['PreToolUse'][0]['hooks']]
+    assert 'python3 "${CLAUDE_PLUGIN_ROOT}/hooks/proof.py"' in before
     assert (ROOT / 'hooks/review.py').is_file()
+    assert (ROOT / 'hooks/decide.py').is_file()
     assert (ROOT / 'hooks/proof.py').is_file()
 
 

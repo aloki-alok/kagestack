@@ -13,7 +13,7 @@ sequenceDiagram
   S->>K: edits a file
   K-->>S: sends back a new comment, skipped test or long function
   S->>K: ends a turn
-  K-->>S: check review and proof for new commits
+  K-->>S: check review for new commits, and any closing question
   S->>K: resumes after its third compaction
   K-->>S: check progress and continue in this chat
 ```
@@ -63,7 +63,13 @@ An edit to a note in Claude Code's memory folder gets the memory check instead. 
 
 ## When a turn ends
 
-The review and proof hooks check new commits. See [How work gets reviewed](review.md). The old question filter is retired. Historical Decide counts still appear in `ks weekly`. A zero there cannot tell you how often the agent asked a question.
+The review hook checks new commits. See [How work gets reviewed](review.md).
+
+The decide hook reads a reply that ends in a question. If you keep a `~/.config/kagestack/decide.md`, a small Sonnet judge compares the question with it and with your last eight messages, so a limit you set there holds. If one of those is over 6,000 characters, you see the question. A question your file already answers goes back to the agent once, with the rule that answers it. If the agent asks again, you see it. You also see it when the judge is unsure, fails or takes over 45 seconds. With no file, nothing runs. `KS_DECIDE=0` turns it off. `ks weekly` counts the questions sent back.
+
+## When work goes live
+
+The proof hook reads each `gh pr merge` into the default branch, `main`, `master` or `production`, and each push to the last three. If the commit has no passing `ks proof`, the command is sent back before it runs. Proof made in any worktree of the repo counts. Merges into staging or a feature branch, and changes to only `.md` or `.rst` files, need no proof. If you cannot prove a change, put `KS_NOT_VERIFIED="<why>"` before the command. `KS_PROOF=0` turns it off.
 
 ## After the third compaction
 

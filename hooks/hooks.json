@@ -1,5 +1,5 @@
 {
-  "description": "stop a message that holds an API key, token or webhook before it is sent, point each session at the matching playbook, check progress in place after the third compaction, give plain worker subagents the worker rules, send back an edit that adds a comment, a skipped test, a function over 60 lines, a swallowed error, an any type or a block nested 4 deep, send a foreground wait loop to the background, send back a shell command your own commands.json lists, send back a turn that ends on commits made this session until a fresh review is saved with ks reviewed and proof with ks proof, unless the reply says not reviewed or not verified",
+  "description": "stop a message that holds an API key, token or webhook before it is sent, point each session at the matching playbook, check progress in place after the third compaction, give plain worker subagents the worker rules, send back an edit that adds a comment, a skipped test, a function over 60 lines, a swallowed error, an any type or a block nested 4 deep, send a foreground wait loop to the background, send back a shell command your own commands.json lists, send back a merge or push to a live branch until its commit has proof from ks proof, send back a turn that ends on commits made this session until a fresh review is saved with ks reviewed, unless the reply says not reviewed, and send back a question that your own decide.md already answers",
   "hooks": {
     "SessionStart": [
       {
@@ -40,7 +40,8 @@
           },
           {
             "type": "command",
-            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/proof.py\""
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/decide.py\"",
+            "timeout": 60
           }
         ]
       }
@@ -70,6 +71,10 @@
           {
             "type": "command",
             "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/commands.py\""
+          },
+          {
+            "type": "command",
+            "command": "python3 \"${CLAUDE_PLUGIN_ROOT}/hooks/proof.py\""
           }
         ]
       }

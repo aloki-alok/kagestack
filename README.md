@@ -46,13 +46,15 @@ each claude code session starts with a short map from kinds of task to playbooks
 
 ## review when a turn ends
 
-when a turn ends on commits made this session, it can't finish until a fresh agent has reviewed them and claude saved the report with `ks reviewed <file>`. claude fixes what the review confirms, and a fix gets its own review. it runs in unattended sessions too. if no review can run, the reply has to say "not reviewed". the same goes for proof: `ks proof --done-when "<outcome>" --run "<command>"` runs the command itself at the commit, or takes a screenshot or report, and a fresh judge checks it against the outcome. only a pass counts, or the reply says "not verified". `KS_REVIEW=0` and `KS_PROOF=0` turn them off.
+when a turn ends on commits made this session, it can't finish until a fresh agent has reviewed them and claude saved the report with `ks reviewed <file>`. claude fixes what the review confirms, and a fix gets its own review. it runs in unattended sessions too. if no review can run, the reply has to say "not reviewed". proof is checked later, when the work goes live. a `gh pr merge` or a push to `main`, `master` or `production` is sent back until that commit has proof, and merges into staging are free. `ks proof --done-when "<outcome>" --run "<command>"` runs the command itself at the commit, or takes a screenshot or report, and a fresh judge checks it against the outcome. only a pass counts. if something can't be proven, put `KS_NOT_VERIFIED="why"` before the command, so the reason is on record. `KS_REVIEW=0` and `KS_PROOF=0` turn them off.
 
 ## when the agent asks
 
 the agent checks the request, the target, who would be affected and what it could undo. it handles authorized reversible steps and checks the result. if it needs permission or a fact it can't verify, it pauses that step and continues independent work. see [the decision rules](src/ks/principles.md).
 
-these are instructions for the agent. keep access controls and required approvals in place. the old question filter and its `KS_DECIDE` switch are retired.
+write who decides what in `~/.config/kagestack/decide.md`: the steps an agent does by itself, and the steps you decide. when a reply ends in a question, a small judge checks it against that file. a question your file already answers goes back to the agent, once. if the judge is unsure, slow or missing, you see the question. with no file, nothing runs. `KS_DECIDE=0` turns it off.
+
+this grants no access. keep access controls and required approvals in place.
 
 ## keeps secrets out of the chat
 
@@ -117,7 +119,7 @@ Each stop counts once even if several hooks sent the reply back. A text-only ret
 
 The report counts text replies ending in a question mark at stops with no recorded hook errors or prevented continuation. It counts `AskUserQuestion` tool calls separately. A question can be necessary, and a statement can still ask for help.
 
-Older sessions can keep the Decide hook after an update. The comparison uses the recorded commands at each stop. It includes only recognizable lists with both review and proof and no reported count mismatch. A stop with missing information can still contribute to the overall rate. The two groups describe logged hooks, not installed versions.
+Older sessions can keep the Decide hook after an update. The comparison uses the recorded commands at each stop. It includes only recognizable lists with review plus proof or Decide and no reported count mismatch. From 0.58.0 proof runs before a merge or push, so it sends back no replies and its count falls to zero. A stop with missing information can still contribute to the overall rate. The two groups describe logged hooks, not installed versions.
 
 The report recognizes Kage channels and proof judges by their opening prompts. It counts a copied event UUID once, preferring the oldest file by creation time where available and modification time elsewhere. It lists skipped records across the whole scan. Sessions outside macOS temporary projects that have no recognizable channel or judge prompt appear under other Claude sessions.
 

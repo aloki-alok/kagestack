@@ -86,7 +86,7 @@ def hook_group(event):
         command = info['command']
         if command.startswith('python3 "${CLAUDE_PLUGIN_ROOT}/hooks/'):
             scripts.add(command.split('/')[-1].removesuffix('"'))
-    if {'proof.py', 'review.py'} <= scripts:
+    if 'review.py' in scripts and scripts & {'proof.py', 'decide.py'}:
         return 'with_decide' if 'decide.py' in scripts else 'without_decide'
     return None
 
@@ -373,7 +373,8 @@ def report(data):
             'They include necessary questions and miss requests phrased as statements.',
             'Interruptions count explicit user interrupt markers. Tool interruptions are a subset.',
             'Each session counts once per week. A marker does not say why the user stopped.',
-            'Decide comparisons require both review and proof in the stop log.',
+            'Decide comparisons need review plus proof or Decide in the stop log.',
+            'From 0.58.0 proof runs before a merge or push, so it sends back no replies.',
             'AskUserQuestion counts tool calls separately.',
             'A stop can trigger several hooks. Each stop counts once in the rate.',
             'Text-only retries reached another stop without a tool or new prompt.',

@@ -39,6 +39,14 @@ flowchart TD
 
 kagestack changes almost every day, and I kept losing track of why. So each release here says what you or an agent saw before it, what changed, why, and the test behind it. The ideas that tied in a blind test are here too, marked as not shipped, because a failed idea is still worth remembering.
 
+## 0.58.0 · Dec 30 · Agents stop asking what you already answered
+
+**Before.** Four in ten of my messages answered a question from an agent, and about half of those questions needed no answer from me: "should I push this to staging?" I had written "ask less" in many places. Agents kept asking. The proof check had the opposite fault. It ran on every reply, so 23 of 30 replies it sent back had made no claim that anything worked.
+
+**After.** You write who decides what in `~/.config/kagestack/decide.md`. When a reply ends in a question, a small judge compares it with that file, and a question the file already answers goes back to the agent once. When the judge is unsure, you see the question. Proof moved to the moment it matters: a `gh pr merge`, or a push to `main`, `master` or `production`, is sent back until that commit has proof. Staging is free.
+
+**How it was checked.** I labelled 110 of my own real questions by hand before running the judge on them. Half were held back until the prompt was written. They showed one gap, which I fixed. A fresh review then found that the judge could miss a limit I had set in a long or an earlier message, so it now reads my last eight messages whole. After that fix, the hook caught 31 of 37 questions that agents could have settled, and wrongly sent back none of the 73 that were mine. An older version matched words in the question and was deleted because it also stopped real approvals. A wrong call now costs one extra turn, because the agent can ask again and get through.
+
 ## 0.57.1 · Dec 29 · A file that becomes a link no longer stops ks check
 
 I was turning `AGENTS.md` into a link to `CLAUDE.md` in four repos, and every commit died with a Python error before the check read a line. Git lists such a swap once in its summary and prints two patches for it, a delete and a create, and `ks check` expected one of each. It now counts both, for a file that becomes a link and for a link that becomes a file.

@@ -17,16 +17,25 @@ QUOTED = '\0'
 
 COMMENT_MAY_START_AFTER = ' \t\n;&|('
 
+QUOTED_OR_COMMENT = re.compile(
+    r'("(?:\\.|[^"\\])*"|\'[^\']*\'|\\.)|(?:^|(?<=[\s;&|(]))#[^\n]*', re.S
+)
+
+
+def without_comments(command):
+    return QUOTED_OR_COMMENT.sub(lambda found: found[1] or '', command)
+
 
 def without_heredoc_bodies(command):
-    kept, closing = [], None
-    for line in command.split('\n'):
+    kept, closing, lines = [], None, command.split('\n')
+    for number, line in enumerate(lines, 1):
         if closing:
             closing = None if line.strip() == closing else closing
             continue
         kept.append(line)
         opened = HEREDOC_START.search(line.replace('<<<', ' '))
-        closing = opened.group(2) if opened else None
+        ends = [later.strip() for later in lines[number:]] if opened else []
+        closing = opened.group(2) if opened and opened.group(2) in ends else None
     return '\n'.join(kept)
 
 
