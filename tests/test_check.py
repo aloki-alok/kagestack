@@ -1219,3 +1219,45 @@ def test_old_booster_and_lowercase_rules_pass(repo):
     result = ks_check(repo)
 
     assert result.returncode == 0, result.stdout
+
+
+ONLY_COPIES = '[check]\nonly_copies = true\n'
+
+
+@pytest.mark.parametrize('scope', [(), ('--staged',), ('--all',)])
+def test_a_repo_that_holds_only_copies_passes(repo, scope):
+    commit(repo, {'kagestack.toml': ONLY_COPIES})
+    git(repo, 'checkout', '-b', 'sync')
+    write(repo, {'copied.py': 'x = 1  # from elsewhere\n'})
+    git(repo, 'add', '.')
+
+    result = ks_check(repo, *scope)
+
+    assert result.returncode == 0, result.stdout
+    assert 'only copies' in result.stdout
+
+
+@pytest.mark.parametrize('scope', [(), ('--staged',)])
+def test_a_branch_cannot_turn_the_check_off_for_itself(feature_branch, scope):
+    write(feature_branch, {'kagestack.toml': ONLY_COPIES, 'new.py': 'x = 1  # new\n'})
+    git(feature_branch, 'add', '.')
+
+    result = ks_check(feature_branch, *scope)
+
+    assert result.returncode == 1
+    assert 'new.py:1: # new' in result.stdout
+
+
+def test_a_committed_setting_still_cannot_clear_its_own_branch(feature_branch):
+    commit(feature_branch, {'kagestack.toml': ONLY_COPIES, 'new.py': 'x = 1  # new\n'})
+
+    assert ks_check(feature_branch).returncode == 1
+
+
+def test_a_copies_setting_that_is_not_true_or_false_is_named(repo):
+    commit(repo, {'kagestack.toml': '[check]\nonly_copies = "yes"\n'})
+
+    result = ks_check(repo, '--staged')
+
+    assert result.returncode == 2
+    assert 'only_copies must be true or false' in result.stderr

@@ -85,6 +85,17 @@ it checks only lines your branch added since it left main, so an old repo can st
 
 put the why in a name, a test, or the commit message.
 
+### repos that hold only copies
+
+a backup of files that live somewhere else has nothing to fix in place. say so in its `kagestack.toml`, and `ks check` passes there:
+
+```toml
+[check]
+only_copies = true
+```
+
+commit that line on its own first. the setting counts from the next change on, so a branch that adds it is still checked and can't switch the check off for itself.
+
 ### new lint warnings
 
 a linter that only warns lets warnings pile up, and nobody fixes 200 of them at once. list the commands that print the warnings in `kagestack.toml`, and `ks check` fails a branch that adds one on a line it changed:
