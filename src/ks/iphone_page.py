@@ -17,9 +17,11 @@ ACT_LIKE_IOS = (Path(__file__).parent / 'iphone.js').read_text()
 STEP_MS = 4_000
 STILL_MS = 60
 POLL_MS = 25
-DATA_LIMIT_MS = 2_000
+LOADED_DATA_LIMIT_MS = 2_000
+LAST_DATA_LIMIT_MS = 5_000
 OTHER_SITE_LIMIT_MS = 300
 RELOADS = 5
+NEW_TAB_MS = 5_000
 DATA = {'document', 'fetch', 'xhr'}
 STILL_LIMIT_MS = 400
 SHOWN_NAMES = 20
@@ -129,9 +131,12 @@ class Visit:
         self.tabs: list = []
         self.opening = None
         self.loading: set = set()
+        self.endless: set = set()
         self.just_loaded = False
         self.found: dict[str, None] = {}
+        self.new_tab_by = 0.0
         context.expose_function('__iphoneProblem', self.note)
+        context.expose_function('__iphoneNewTab', self.expect_tab)
         context.on('page', self.follow)
         context.new_page()
 
@@ -146,7 +151,12 @@ class Visit:
     def note(self, problem: str) -> None:
         self.found[problem] = None
 
+    def expect_tab(self) -> None:
+        self.new_tab_by = time.monotonic() + NEW_TAB_MS / 1000
+
     def follow(self, page) -> None:
+        self.new_tab_by = 0.0
+        self.just_loaded = True
         self.tabs.append(page)
         page.on('close', lambda _: len(self.tabs) > 1 and self.tabs.remove(page))
         page.on('console', lambda m: m.type == 'error' and self.note(console_line(m)))
@@ -156,8 +166,8 @@ class Visit:
         page.on('response', self.answered)
         page.on('requestfailed', self.ended)
         page.on('download', lambda _: self.ended(self.opening))
-        page.on('requestfinished', lambda request: self.loading.discard(request))
-        page.on('requestfailed', lambda request: self.loading.discard(request))
+        page.on('requestfinished', self.answered_in_full)
+        page.on('requestfailed', self.answered_in_full)
         page.on('load', lambda _: self.loaded())
 
     def answer_dialog(self, dialog) -> None:
@@ -186,6 +196,10 @@ class Visit:
         if response.status == 204:
             self.ended(request)
 
+    def answered_in_full(self, request) -> None:
+        self.loading.discard(request)
+        self.endless.discard(request)
+
     def ended(self, request) -> None:
         if request is self.opening:
             self.opening = None
@@ -207,16 +221,26 @@ class Visit:
                 self.wait_for_page()
         raise StepFailed('the page keeps loading again')
 
-    def wait_for_data(self) -> None:
+    def own_requests(self) -> set:
+        site = site_of(self.page.url)
+        return {request for request in self.loading if site_of(request.url) == site}
+
+    def wait_for_data(self, limit: int) -> None:
         started = time.monotonic()
-        while (waited := (time.monotonic() - started) * 1000) < DATA_LIMIT_MS:
-            site = site_of(self.page.url)
-            own = any(site_of(request.url) == site for request in self.loading)
-            if not own and (not self.loading or waited > OTHER_SITE_LIMIT_MS):
+        while (waited := (time.monotonic() - started) * 1000) < limit:
+            others_done = not self.loading or waited > OTHER_SITE_LIMIT_MS
+            if others_done and not self.own_requests():
                 return
             self.page.wait_for_timeout(POLL_MS)
 
+    def unanswered(self) -> list[str]:
+        addresses = (urlsplit(request.url) for request in self.loading | self.endless)
+        return sorted({f'{address.netloc}{address.path}' for address in addresses})
+
     def wait_for_page(self) -> None:
+        while time.monotonic() < self.new_tab_by:
+            self.page.wait_for_timeout(POLL_MS)
+        self.new_tab_by = 0.0
         give_up = time.monotonic() + LOAD_MS / 1000
         while self.opening:
             if time.monotonic() > give_up:
@@ -229,15 +253,17 @@ class Visit:
             self.wait_for_page()
             if self.just_loaded:
                 self.just_loaded = False
-                self.wait_for_data()
+                self.wait_for_data(LOADED_DATA_LIMIT_MS)
+                self.endless |= self.own_requests()
+                self.loading -= self.endless
             self.fit_phone()
             self.read('ms => __iphone.still(ms)', [STILL_MS, STILL_LIMIT_MS])
-            if not self.opening:
+            if not self.opening and not self.new_tab_by:
                 break
         self.look()
 
     def finish(self) -> None:
-        self.wait_for_data()
+        self.wait_for_data(LAST_DATA_LIMIT_MS)
         self.settle()
 
     def fit_phone(self) -> None:
@@ -249,7 +275,7 @@ class Visit:
         self.read('phone => __iphone.use(phone)', vars(self.phone))
 
     def check(self) -> None:
-        if self.opening:
+        if self.opening or self.new_tab_by:
             self.settle()
         else:
             self.look()
@@ -446,6 +472,7 @@ def use_page(
             outcome.failure or f'the page broke: {str(error).splitlines()[0]}'
         )
     outcome.problems = list(visit.found)
+    outcome.waiting = visit.unanswered()
     outcome.seconds = time.monotonic() - started
     return outcome
 

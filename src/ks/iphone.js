@@ -40,6 +40,17 @@ const fieldRemoved = new MutationObserver(() => { if (state.open && !opensKeyboa
 const watchDocument = () => fieldRemoved.observe(document, { subtree: true, childList: true })
 watchDocument()
 
+const staysHere = target => !target || /^_(self|parent|top)$/i.test(target)
+const realOpen = window.open.bind(window)
+window.open = (...details) => {
+  if (!staysHere(details[1] ?? '_blank')) window.__iphoneNewTab()
+  return realOpen(...details)
+}
+window.addEventListener('click', event => {
+  const link = event.target.closest?.('a[href]')
+  if (link && !event.defaultPrevented && !staysHere(link.target) && /^(https?|file):$/.test(link.protocol)) window.__iphoneNewTab()
+})
+
 const middleOf = el => { const box = el.getBoundingClientRect(); return (box.top + box.bottom) / 2 }
 const scrollersOf = (el, edge) => {
   const scrollers = []
@@ -66,14 +77,17 @@ const visible = el => {
   const box = el.getBoundingClientRect()
   return box.width > 0 && box.height > 0 && el.checkVisibility({ visibilityProperty: true })
 }
-const wholeWords = text => new RegExp(`(?<![\\p{L}\\p{M}\\p{N}_])${text.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')}(?![\\p{L}\\p{M}\\p{N}_])`, 'u')
+const wholeWords = (text, flags) => new RegExp(`(?<![\\p{L}\\p{M}\\p{N}_])${text.replace(/[\\^$.*+?()[\]{}|/]/g, '\\$&')}(?![\\p{L}\\p{M}\\p{N}_])`, flags)
 window.__iphone = {
   watchDocument,
   visible: found => found.flatMap((el, at) => visible(el) ? [at] : []),
   say: (found, text) => {
-    const wanted = wholeWords(text.trim().replace(/\s+/g, ' '))
-    return found.some(el => visible(el) && [el.innerText, el.textContent, el.value]
-      .some(said => wanted.test(String(said ?? '').replace(/\s+/g, ' '))))
+    const words = text.trim().replace(/\s+/g, ' ')
+    const asWritten = wholeWords(words, 'u'), anyCase = wholeWords(words, 'iu')
+    return found.some(el => {
+      const wanted = getComputedStyle(el).textTransform === 'none' ? asWritten : anyCase
+      return visible(el) && [el.innerText, el.value].some(said => wanted.test(String(said ?? '').replace(/\s+/g, ' ')))
+    })
   },
   use: size => { phone = size },
   still: ([quiet, limit]) => new Promise(done => {

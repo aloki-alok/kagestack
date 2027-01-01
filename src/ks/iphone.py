@@ -54,6 +54,7 @@ class Outcome:
     failure: str | None = None
     problems: list[str] = field(default_factory=list)
     seen: list[str] = field(default_factory=list)
+    waiting: list[str] = field(default_factory=list)
 
 
 def parse_step(text: str) -> Step:
@@ -99,7 +100,10 @@ def report(outcome: Outcome) -> str:
         lines.append(f'✗ {hidden} more')
     if bad:
         return '\n'.join([*lines, f'{done} done, {outcome.seconds:.1f}s'])
-    return '\n'.join([*lines, f'✓ {done}, {outcome.seconds:.1f}s, no problems'])
+    clean = f'✓ {done}, {outcome.seconds:.1f}s, no problems'
+    if outcome.waiting:
+        clean += f' so far. no answer yet from {", ".join(outcome.waiting[:2])}'
+    return '\n'.join([*lines, clean[:LINE_LENGTH]])
 
 
 def picture_file(text: str) -> Path:

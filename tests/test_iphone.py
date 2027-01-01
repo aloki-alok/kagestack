@@ -54,3 +54,10 @@ def test_a_flood_of_problems_stays_short():
 
     assert len(text) < 2000
     assert '32 more' in text
+
+
+def test_a_run_that_ends_before_a_request_does_says_so():
+    text = report(Outcome(steps=1, seconds=2, waiting=['shop.test/pay']))
+
+    assert 'no problems so far' in text
+    assert 'shop.test/pay' in text

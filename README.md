@@ -204,7 +204,7 @@ it checks every page and new tab it lands on, after each step: page errors, erro
 
 the first run starts a browser, which takes a few seconds, and it stays open so the next runs skip that wait. `ks iphone --ready` starts it ahead of time. an open browser uses about 360 MB of memory. each run gets a clean page with no cookies. up to 4 agents get a browser each, and a browser closes itself after 2 hours without work. a page that freezes is reported and its browser is closed. if the browser dies during a run, the steps are not run again.
 
-the sizes are an iphone 15, and the keyboard height is an estimate. it can't tap inside an iframe, and it misses an error that comes from a timer after the last step. it's still webkit on a computer: the microphone, push, calls and speed need the ios simulator or a real iphone.
+the sizes are an iphone 15, and the keyboard height is an estimate. it can't tap inside an iframe, and it misses an error that comes from a timer after the last step. after the last step it waits up to 5 seconds for the page's own requests, and names any request that has no answer yet. it's still webkit on a computer: the microphone, push, calls and speed need the ios simulator or a real iphone.
 
 ## how it stays honest
 

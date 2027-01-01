@@ -21,6 +21,8 @@ PAGES = {
     '/to-slow': PAGE + '<a href="/slow">Go</a>',
     '/slow': PAGE + '<p style="width:900px">Slow page</p>',
     '/new-tab': PAGE + '<a href="/wide" target="_blank">Go</a>',
+    '/slow-new-tab': PAGE + '<a href="/slow" target="_blank">Go</a>',
+    '/slow-window': PAGE + '<button onclick="window.open(\'/slow\')">Go</button>',
     '/small-then-leave': PAGE
     + '<form action="/next"><input name="q" placeholder="Q" style="font-size:12px"><button>Send</button></form>',
     '/confirm': PAGE + '<button onclick="confirm(\'Sure?\')">Delete</button>',
@@ -42,6 +44,14 @@ PAGES = {
     '/blur': PAGE
     + '<input placeholder="Q" onkeydown="if(event.key===\'Enter\')this.blur()"><p id="k"></p>'
     + '<script>visualViewport.addEventListener("resize",()=>{k.textContent=visualViewport.height<innerHeight?"Open":"Closed"})</script>',
+    '/other-site': PAGE
+    + '<button onclick="fetch(`http://localhost:${location.port}/api-broken?slow`, {mode: \'no-cors\'})">Go</button>',
+    '/saves-slowly': PAGE
+    + "<button onclick=\"fetch('/api-broken?very-slow', {method: 'POST'})\">Go</button>",
+    '/never-answers': PAGE
+    + '<button>Go</button><script>fetch("/api-broken?forever-slow")</script>',
+    '/half-hidden': PAGE + '<p>Order <span style="display:none">not </span>placed</p>',
+    '/capitals': PAGE + '<p style="text-transform:uppercase">Save</p>',
     '/covered': PAGE
     + '<button>Under</button><div style="position:fixed;inset:0"></div>',
     '/form': PAGE
@@ -74,8 +84,10 @@ PAGES = {
 class Site(BaseHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split('?')[0]
-        if 'slow' in self.path:
-            time.sleep(1)
+        for name, seconds in (('forever', 9), ('very', 3), ('slow', 1)):
+            if name in self.path:
+                time.sleep(seconds)
+                break
         page = PAGES.get(path, (404, ''))
         first, body = page if isinstance(page, tuple) else (200, page)
         status = first if isinstance(first, int) else 200
@@ -126,12 +138,16 @@ def all_of(outcome):
         ('/to-broken', ['tap Go'], '500 from'),
         ('/to-slow', ['tap Go'], 'scrolls sideways'),
         ('/new-tab', ['tap Go'], 'scrolls sideways'),
+        ('/slow-new-tab', ['tap Go'], 'scrolls sideways'),
+        ('/slow-window', ['tap Go'], 'scrolls sideways'),
         ('/small-then-leave', ['tap Q', 'type a', 'tap Send'], '12px'),
         ('/confirm', ['tap Delete'], 'Sure?'),
         ('/covered', ['tap Under'], 'covered by'),
         ('/not-saved', ['expect saved changes'], 'did not appear'),
         ('/hindi', ['expect \u0928\u0939\u0940\u0902'], 'did not appear'),
         ('/fails-later', [], '500 from'),
+        ('/saves-slowly', ['tap Go'], '500 from'),
+        ('/half-hidden', ['expect not placed'], 'did not appear'),
         ('/save-fails', ['tap Go'], '500 from'),
         ('/wide-later', [], 'scrolls sideways'),
         ('/window', ['tap Go', 'tap Q'], '12px'),
@@ -151,6 +167,7 @@ def test_a_broken_visit_is_never_called_clean(run, path, steps, problem):
         ('/autofocus', ['tap Go']),
         ('/ready-later', ['tap Go', 'expect Done']),
         ('/window', ['tap Go']),
+        ('/capitals', ['expect Save']),
         ('/blank-window', ['tap Go']),
         ('/blur', ['tap Q', 'expect Open', 'press Enter', 'expect Closed']),
         ('/date', ['tap When', 'type 2027-01-02', 'expect 2027-01-02']),
@@ -172,6 +189,14 @@ def test_a_page_that_works_is_clean(run, path, steps):
 )
 def test_a_page_that_respects_the_notch_is_clean_from_the_home_screen(run, path, steps):
     assert all_of(run(path, *steps, home_screen=True)) == ''
+
+
+@pytest.mark.parametrize('path', ['/other-site', '/never-answers'])
+def test_a_request_with_no_answer_yet_is_named(run, path):
+    outcome = run(path, 'tap Go')
+
+    assert 'api-broken' in ' '.join(outcome.waiting)
+    assert outcome.seconds < 8
 
 
 def test_a_page_zoomed_out_for_desktop_can_still_be_tapped(run):
