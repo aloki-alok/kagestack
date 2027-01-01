@@ -1254,10 +1254,43 @@ def test_a_committed_setting_still_cannot_clear_its_own_branch(feature_branch):
     assert ks_check(feature_branch).returncode == 1
 
 
-def test_a_copies_setting_that_is_not_true_or_false_is_named(repo):
-    commit(repo, {'kagestack.toml': '[check]\nonly_copies = "yes"\n'})
+@pytest.mark.parametrize('scope', [(), ('--staged',), ('--all',)])
+def test_a_later_commit_on_the_branch_is_still_checked(feature_branch, scope):
+    commit(feature_branch, {'kagestack.toml': ONLY_COPIES})
+    write(feature_branch, {'new.py': 'x = 1  # new\n'})
+    git(feature_branch, 'add', '.')
 
-    result = ks_check(repo, '--staged')
+    result = ks_check(feature_branch, *scope)
+
+    assert result.returncode == 1
+    assert 'new.py:1: # new' in result.stdout
+
+
+def test_the_setting_does_not_count_without_a_default_branch(repo):
+    commit(repo, {'kagestack.toml': ONLY_COPIES, 'new.py': 'x = 1  # new\n'})
+    git(repo, 'branch', '-m', 'work')
+
+    result = ks_check(repo)
 
     assert result.returncode == 2
-    assert 'only_copies must be true or false' in result.stderr
+    assert 'no default branch found' in result.stderr
+
+
+def test_a_setting_added_to_main_after_the_branch_left_does_not_count(feature_branch):
+    commit(feature_branch, {'new.py': 'x = 1  # new\n'})
+    git(feature_branch, 'checkout', 'main')
+    commit(feature_branch, {'kagestack.toml': ONLY_COPIES})
+    git(feature_branch, 'checkout', 'feature')
+
+    assert ks_check(feature_branch).returncode == 1
+
+
+@pytest.mark.parametrize('old', ['[check\n', 'check = "make check"\n'])
+def test_a_branch_can_fix_a_manifest_that_has_no_usable_setting(repo, old):
+    commit(repo, {'kagestack.toml': old})
+    git(repo, 'checkout', '-b', 'fix')
+    commit(repo, {'kagestack.toml': '[commands]\ntest = "none"\n'})
+
+    result = ks_check(repo)
+
+    assert result.returncode == 0, result.stderr

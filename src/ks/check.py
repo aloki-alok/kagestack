@@ -561,16 +561,19 @@ def report(hits):
     return 1 if hits else 0
 
 
-def only_copies_before_this_change(args):
-    base = None if args.all or args.staged else args.base or default_base()
-    before = git('merge-base', base, 'HEAD').strip() if base else 'HEAD'
-    shown = subprocess.run(
-        ['git', 'show', f'{before}:{MANIFEST}'],
-        check=False,
-        capture_output=True,
-        text=True,
+def git_or_nothing(*args):
+    run = subprocess.run(
+        ['git', *args], check=False, capture_output=True, text=True, errors='replace'
     )
-    return shown.returncode == 0 and holds_only_copies(shown.stdout)
+    return '' if run.returncode else run.stdout
+
+
+def only_copies_before_this_change(args):
+    base = args.base or default_base()
+    before = base and git_or_nothing('merge-base', base, 'HEAD').strip()
+    return bool(before) and holds_only_copies(
+        git_or_nothing('show', f'{before}:{MANIFEST}')
+    )
 
 
 def check(args):

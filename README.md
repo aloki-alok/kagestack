@@ -94,7 +94,7 @@ a backup of files that live somewhere else has nothing to fix in place. say so i
 only_copies = true
 ```
 
-commit that line on its own first. the setting counts from the next change on, so a branch that adds it is still checked and can't switch the check off for itself.
+put that line on the default branch first, on its own, and push it. the setting counts only once it is there, so a branch that adds it is still checked and can't switch the check off for itself.
 
 ### new lint warnings
 

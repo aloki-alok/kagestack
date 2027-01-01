@@ -212,13 +212,10 @@ def read_warning_commands(root):
 
 def holds_only_copies(manifest):
     try:
-        table = tomllib.loads(manifest).get('check', {})
-    except tomllib.TOMLDecodeError as error:
-        raise ManifestError(f'{MANIFEST}: {error}') from error
-    value = table.get('only_copies', False) if isinstance(table, dict) else None
-    if not isinstance(value, bool):
-        raise ManifestError(f'{MANIFEST}: only_copies must be true or false')
-    return value
+        table = tomllib.loads(manifest).get('check')
+    except tomllib.TOMLDecodeError:
+        return False
+    return isinstance(table, dict) and table.get('only_copies') is True
 
 
 def confirmed():
