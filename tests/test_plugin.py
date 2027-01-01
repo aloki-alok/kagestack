@@ -170,7 +170,7 @@ def test_session_rules_quote_the_with_the_user_principles_word_for_word():
     lines = user_lines()
     text = (ROOT / 'hooks/session.md').read_text()
 
-    assert len(lines) == 3
+    assert len(lines) == 4
     for line in lines:
         assert line in text, 'hooks/session.md drifted from principles.md'
 

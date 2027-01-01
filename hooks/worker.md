@@ -19,4 +19,4 @@ These rules apply even when your brief leaves them out. A brief can override a w
 - **Decided:** each choice you made, and why.
 - **Not done:** what you skipped and why.
 - **Unsure:** each claim you could not prove, marked as a guess.
-- **Seen:** problems outside your brief, one line each.
+- **Seen:** problems outside your brief, one line each. Include code whose cost grows with the data, such as a query inside a loop.
