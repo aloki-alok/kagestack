@@ -210,6 +210,14 @@ def read_warning_commands(root):
     return [command for group in table.values() for command in group]
 
 
+def holds_only_copies(manifest):
+    try:
+        table = tomllib.loads(manifest).get('check')
+    except tomllib.TOMLDecodeError:
+        return False
+    return isinstance(table, dict) and table.get('only_copies') is True
+
+
 def confirmed():
     try:
         return input('write these files? [y/N] ').strip().lower() == 'y'

@@ -9,7 +9,13 @@ import tempfile
 from pathlib import Path
 from typing import NamedTuple
 
-from ks.setup import MARK, read_commands, read_warning_commands
+from ks.setup import (
+    MANIFEST,
+    MARK,
+    holds_only_copies,
+    read_commands,
+    read_warning_commands,
+)
 
 JS_LANGUAGES = ('javascript', 'typescript', 'tsx')
 OTHER_COMMENT_LANGUAGES = ('yaml', 'css', 'bash', 'go')
@@ -555,11 +561,29 @@ def report(hits):
     return 1 if hits else 0
 
 
+def git_or_nothing(*args):
+    run = subprocess.run(
+        ['git', *args], check=False, capture_output=True, text=True, errors='replace'
+    )
+    return '' if run.returncode else run.stdout
+
+
+def only_copies_before_this_change(args):
+    base = args.base or default_base()
+    before = base and git_or_nothing('merge-base', base, 'HEAD').strip()
+    return bool(before) and holds_only_copies(
+        git_or_nothing('show', f'{before}:{MANIFEST}')
+    )
+
+
 def check(args):
     top = Path(git('rev-parse', '--show-toplevel').strip()).resolve()
     inside = [Path(path).resolve() for path in args.paths]
     only = {str(path.relative_to(top)) for path in inside if path.is_relative_to(top)}
     os.chdir(top)
+    if only_copies_before_this_change(args):
+        print(f'{MANIFEST} says this repo holds only copies, so nothing was checked')
+        return 0
     staged = tempfile.TemporaryDirectory()
     if args.all:
         diff = every_line_of_every_file()
