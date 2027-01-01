@@ -12,6 +12,14 @@ flowchart TD
 
 kagestack changes almost every day, and I kept losing track of why. So each release here says what you or an agent saw before it, what changed, why, and the test behind it. The ideas that tied in a blind test are here too, marked as not shipped, because a failed idea is still worth remembering.
 
+## 0.60.0 · Jan 1 · A backup repo can say it holds only copies
+
+**Before.** I keep a backup of my skills, scripts and notes in its own repo. `ks check` refused the commit, because the copied scripts have comments, and a copy is the wrong place to fix them. The last backup commit was two weeks old when I noticed.
+
+**After.** A repo says `only_copies = true` under `[check]` in `kagestack.toml`, and `ks check` passes there. The setting counts only once it is on the default branch, so a branch that adds it is still checked.
+
+**How it was checked.** On a clone of that backup, the old check refused a copied script with comments and the new one let it through. A fresh review found that a second commit on a branch, or a repo with no default branch, could still switch the check off. Each case got a test that failed first.
+
 ## 0.59.0 · Dec 30 · The Python check finds lost background work
 
 **Before.** With no lint config in a repo, the `python` rules ran `ruff` for plain bugs only. One of my services had 6 background tasks that nobody held, so the loop was free to drop them, and 14 blocking path calls inside async code. Nothing flagged them.
