@@ -46,6 +46,18 @@ You can add rules of your own. Put them in `~/.config/kagestack/commands.json`:
 
 `command` is a regular expression, matched from the first word of each command in the line. Quoted text and heredocs don't count, so a commit message can mention a listed command. `instead` is the note the agent gets, so name what to run. These rules save an agent from a known mistake. They are not a security limit, because a command inside `bash -c "..."` is not read. Without the file, nothing is checked.
 
+A rule can also carry `with`, a second regular expression that must appear somewhere in the whole line, quoted text and heredocs included. Use it when the mistake sits inside the quotes of a longer command:
+
+```json
+{
+  "command": "ssh\\b",
+  "with": "[<>][ \\t]*/dev/tcp/",
+  "instead": "Check the port with python3 on the server. Bash opening a socket looks like a break-in to security scanners."
+}
+```
+
+This one stops `ssh web 'bash -c "</dev/tcp/mail.example.com/465"'` and lets `ssh web 'uptime'` through.
+
 ## After each edit
 
 An edit that adds a code comment, skips a test, or grows a function past 60 lines is sent back. The agent puts the reason in a name, a test or the commit message instead. `ks check` applies the same rule to a whole branch.
