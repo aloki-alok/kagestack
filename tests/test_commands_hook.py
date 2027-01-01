@@ -89,7 +89,7 @@ def test_a_rule_can_also_need_text_that_sits_inside_quotes(tmp_path):
         }
     ]
     for command in (
-        "ssh web 'timeout 6 bash -c \"</dev/tcp/mail.example.com/465\"'",
+        'ssh web \'timeout 6 bash -c "</dev/tcp/mail.example.com/465"\'',
         'cd app && ssh web "exec 3<>/dev/tcp/10.0.0.1/22"',
         "ssh web bash <<'EOF'\n: > /dev/tcp/10.0.0.1/22\nEOF",
     ):
