@@ -12,6 +12,16 @@ flowchart TD
 
 kagestack changes almost every day, and I kept losing track of why. So each release here says what you or an agent saw before it, what changed, why, and the test behind it. The ideas that tied in a blind test are here too, marked as not shipped, because a failed idea is still worth remembering.
 
+## 0.63.0 · Jan 1 · An agent can use a page the way an iPhone does
+
+**Before.** I wanted an agent to test a page on my iPhone. The way that worked took over my mouse and keyboard, so I had to sit and wait for it. `ks screens` takes pictures, but nobody taps anything in a picture.
+
+**After.** `ks iphone localhost:3000 'tap Search' 'type blue shoes' 'expect 12 results'` opens the page in WebKit with no window and does the steps. A clean run prints one line. A bad one says what broke: an error on the page, a failed request, sideways scroll, a button stuck behind the keyboard or under the notch, or a small input that makes the iPhone zoom in.
+
+It is not a real iPhone. The keyboard height is my estimate, and the microphone, push and calls still need the simulator or a phone.
+
+**How it was checked.** A reviewer with none of my reasoning tried to break it, round after round. The first version called broken pages clean. The second ran every step again when its browser died, so a tap on "Pay" could have paid twice! Now steps never run again, and each kind of mistake it found has a test. On my busy laptop, a small local page with two steps took about 0.4 seconds once the browser was open.
+
 ## 0.62.0 · Jan 1 · Agents keep speed in mind without being asked
 
 **Before.** One of my pages took half a minute to load. It asked the database about the same people in hundreds of small requests, one after another. Each request looked fine alone, so no agent that worked on it ever said a word. Agents thought about speed only when I typed "this is slow".

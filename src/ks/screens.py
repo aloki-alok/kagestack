@@ -8,6 +8,7 @@ import sys
 import tempfile
 from dataclasses import dataclass, field
 from datetime import datetime
+from importlib.util import find_spec
 from pathlib import Path
 
 PLAYWRIGHT = 'playwright==1.65.0'
@@ -258,28 +259,22 @@ def run(args):
     return 1 if any(problems_of(result) for result in results) else 0
 
 
+def playwright_command(module):
+    environment = os.environ | {'PYTHONPATH': str(Path(__file__).resolve().parents[1])}
+    if find_spec('playwright'):
+        return [sys.executable, '-P', '-m', module], environment
+    uv = shutil.which('uv')
+    if not uv:
+        raise SystemExit(f'ks: this needs uv, or {PLAYWRIGHT} installed')
+    command = [uv, 'run', '--quiet', '--no-project', '--python', sys.executable]
+    return [*command, '--with', PLAYWRIGHT, 'python', '-P', '-m', module], environment
+
+
 def screens(args):
-    try:
-        import playwright  # noqa: F401
-    except ImportError:
-        uv = shutil.which('uv')
-        if not uv:
-            print(f'ks: screens needs uv, or {PLAYWRIGHT} installed', file=sys.stderr)
-            return 2
-        command = [
-            uv,
-            'run',
-            '--quiet',
-            '--no-project',
-            '--python',
-            sys.executable,
-            '--with',
-            PLAYWRIGHT,
-            'python',
-            __file__,
-        ]
-        os.execv(uv, [*command, *sys.argv[2:]])
-    return run(args)
+    if find_spec('playwright'):
+        return run(args)
+    command, environment = playwright_command('ks.screens')
+    os.execve(command[0], [*command, *sys.argv[2:]], environment)
 
 
 if __name__ == '__main__':
