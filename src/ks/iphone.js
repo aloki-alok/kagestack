@@ -85,8 +85,9 @@ window.__iphone = {
     const words = text.trim().replace(/\s+/g, ' ')
     const asWritten = wholeWords(words, 'u'), anyCase = wholeWords(words, 'iu')
     return found.some(el => {
-      const wanted = getComputedStyle(el).textTransform === 'none' ? asWritten : anyCase
-      return visible(el) && [el.innerText, el.value].some(said => wanted.test(String(said ?? '').replace(/\s+/g, ' ')))
+      const shown = [el.innerText ?? el.textContent, el.value].map(said => String(said ?? '').replace(/\s+/g, ' '))
+      const styled = () => [el, ...el.querySelectorAll('*')].some(part => getComputedStyle(part).textTransform !== 'none')
+      return visible(el) && (shown.some(said => asWritten.test(said)) || (shown.some(said => anyCase.test(said)) && styled()))
     })
   },
   use: size => { phone = size },

@@ -51,6 +51,9 @@ PAGES = {
     '/never-answers': PAGE
     + '<button>Go</button><script>fetch("/api-broken?forever-slow")</script>',
     '/half-hidden': PAGE + '<p>Order <span style="display:none">not </span>placed</p>',
+    '/chart': PAGE + '<svg><text y="20">Revenue</text></svg>',
+    '/one-word-in-capitals': PAGE
+    + '<p>Hello <span style="text-transform:uppercase">world</span></p>',
     '/capitals': PAGE + '<p style="text-transform:uppercase">Save</p>',
     '/covered': PAGE
     + '<button>Under</button><div style="position:fixed;inset:0"></div>',
@@ -168,6 +171,8 @@ def test_a_broken_visit_is_never_called_clean(run, path, steps, problem):
         ('/ready-later', ['tap Go', 'expect Done']),
         ('/window', ['tap Go']),
         ('/capitals', ['expect Save']),
+        ('/chart', ['expect Revenue']),
+        ('/one-word-in-capitals', ['expect Hello world']),
         ('/blank-window', ['tap Go']),
         ('/blur', ['tap Q', 'expect Open', 'press Enter', 'expect Closed']),
         ('/date', ['tap When', 'type 2027-01-02', 'expect 2027-01-02']),
