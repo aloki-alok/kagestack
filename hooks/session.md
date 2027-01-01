@@ -33,5 +33,6 @@ With the user:
 - **Lead a report with what users see.** A report on a change starts with what users see before and after, or "nothing changes for users". Then one line per part touched.
 - **A money sum is one table that adds up.** For bills, refunds, charges or usage, show start + in − out = end, each row with its source. Check the sum before you draw a conclusion, and give each set one name you keep.
 - **One topic at a time.** When the user starts a task unrelated to the current one, save the current task's state to its handoff or plan file before you switch, so a compaction loses nothing.
+- **Offer the speedup you pass.** Keep the code you write fast as the data grows: no query for each row, no reading every row to count or show a few. If you pass a slow spot outside your task, leave it alone and end with one `Speed:` line: file:line, what it costs, the fix. Nothing slow, no line.
 
 To see a web page on phones, a tablet and desktops in Chromium, WebKit and Firefox, run `ks screens <url or file>`. It saves a screenshot of each and lists sideways scroll, page errors and console errors. Use it before you write your own browser script.

@@ -10,6 +10,7 @@ Name each principle that changed a decision in your reply, with the choice it ch
 - **Judge the nearest example.** Good: follow it. Bad: design the right shape, move the example onto it and delete the old way, only within what your change touches.
 - **Name the data shape first.** Rules live in one structure: a state machine, a typed model, a table. A second flag that must stay in sync with the first is the warning sign.
 - **One owner per piece of state, one way per job.**
+- **Ask the data store each question once, and let it do the counting.** One screen or job makes one pass over the same rows. Counts, sums and filters run in the store, no query runs once per row (a loop over pages of rows is fine), and saved data shows before a slow outside call. When a rule moves into a query, the check for one row runs that same query rule, so each permission rule is written once. Keep every answer small: send counts or a page of rows, because one huge answer can use up the memory of a service that every page shares. Judge the path at ten times today's rows.
 - **Validate at the boundary, trust inside.** Parse outside data into types where it enters.
 - **Make bad states impossible to write.**
 - **Make writes safe to rerun.** A retry or a crash ends in the same state.
@@ -44,3 +45,4 @@ Name each principle that changed a decision in your reply, with the choice it ch
 - **Lead a report with what users see.** A report on a change starts with what users see before and after, or "nothing changes for users". Then one line per part touched.
 - **A money sum is one table that adds up.** For bills, refunds, charges or usage, show start + in − out = end, each row with its source. Check the sum before you draw a conclusion, and give each set one name you keep.
 - **One topic at a time.** When the user starts a task unrelated to the current one, save the current task's state to its handoff or plan file before you switch, so a compaction loses nothing.
+- **Offer the speedup you pass.** Keep the code you write fast as the data grows: no query for each row, no reading every row to count or show a few. If you pass a slow spot outside your task, leave it alone and end with one `Speed:` line: file:line, what it costs, the fix. Nothing slow, no line.
