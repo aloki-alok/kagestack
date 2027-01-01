@@ -18,7 +18,7 @@ kagestack changes almost every day, and I kept losing track of why. So each rele
 
 **After.** A rule in `~/.config/kagestack/commands.json` can carry `with`, a second pattern that must appear anywhere in the line, quotes and heredocs included. So a rule can stop `ssh` with `/dev/tcp` inside it and leave every other `ssh` alone. Rules without `with` work as before.
 
-**How it was checked.** The exact command behind the alarm is now sent back. A plain `ssh`, a `grep` for the same text and a commit message that mentions it all run.
+**How it was checked.** With that rule in my file, the exact command behind the alarm is sent back. A plain `ssh`, a `grep -rn /dev/tcp/` over `ssh` and a commit message that mentions the trick all run. My six older rules gave the same answer on 211,647 commands from my past sessions, before and after the change.
 
 ## 0.60.0 · Jan 1 · A backup repo can say it holds only copies
 
