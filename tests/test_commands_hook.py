@@ -80,6 +80,29 @@ def test_every_broken_rule_is_named_once(tmp_path):
     assert 'without --webpack' in said
 
 
+def test_a_rule_can_also_need_text_that_sits_inside_quotes(tmp_path):
+    rules = [
+        {
+            'command': r'ssh\b',
+            'with': r'[<>][ \t]*/dev/tcp/',
+            'instead': 'Use a python3 socket check.',
+        }
+    ]
+    for command in (
+        'ssh web \'timeout 6 bash -c "</dev/tcp/mail.example.com/465"\'',
+        'cd app && ssh web "exec 3<>/dev/tcp/10.0.0.1/22"',
+        "ssh web bash <<'EOF'\n: > /dev/tcp/10.0.0.1/22\nEOF",
+    ):
+        assert 'python3' in reason(hook(tmp_path, command, rules)), command
+    for command in (
+        "ssh web 'uptime'",
+        "ssh web 'grep -rn /dev/tcp/ /etc'",
+        'git commit -m "ssh web: stop </dev/tcp/host/22 checks"',
+        'bash -c "</dev/tcp/localhost/3000"',
+    ):
+        assert reason(hook(tmp_path, command, rules)) == '', command
+
+
 def test_no_rules_file_means_no_check(tmp_path):
     assert reason(hook(tmp_path, 'npx tsc', rules=None)) == ''
 
@@ -93,6 +116,7 @@ def test_a_broken_rules_file_says_so_and_blocks_nothing(tmp_path):
         '{not json',
         [{'command': '('}],
         [{'instead': 'x'}],
+        [{'command': 'x', 'instead': 'x', 'with': '('}],
         {'command': 'x'},
     ):
         result = hook(tmp_path, 'ls', rules=rules)

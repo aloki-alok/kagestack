@@ -14,7 +14,11 @@ def rules_path():
 
 def read_rules(path):
     return [
-        (re.compile(f'{PREFIXES}(?:{rule["command"]})'), str(rule['instead']))
+        (
+            re.compile(f'{PREFIXES}(?:{rule["command"]})'),
+            re.compile(rule.get('with', '')),
+            str(rule['instead']),
+        )
         for rule in json.loads(path.read_text())
     ]
 
@@ -22,7 +26,11 @@ def read_rules(path):
 def replacements(command, rules):
     code = code_only(without_heredoc_bodies(command))
     commands = [part.lstrip() for part in COMMAND_BREAK.split(code)]
-    return [instead for listed, instead in rules if any(map(listed.match, commands))]
+    return [
+        instead
+        for listed, needed, instead in rules
+        if needed.search(command) and any(map(listed.match, commands))
+    ]
 
 
 def main():

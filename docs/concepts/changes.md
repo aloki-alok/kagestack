@@ -12,6 +12,14 @@ flowchart TD
 
 kagestack changes almost every day, and I kept losing track of why. So each release here says what you or an agent saw before it, what changed, why, and the test behind it. The ideas that tied in a blind test are here too, marked as not shipped, because a failed idea is still worth remembering.
 
+## 0.61.0 · Jan 1 · A command rule can look inside quotes
+
+**Before.** An agent wanted to know if a mail port was open from one of my servers. It ran `ssh web 'bash -c "</dev/tcp/mail.example.com/465"'`. Bash opening a socket is also how a break-in looks, so the security scanner reported one. My command rules could not stop it, because they skip quoted text and the whole mistake sat inside the quotes.
+
+**After.** A rule in `~/.config/kagestack/commands.json` can carry `with`, a second pattern that must appear anywhere in the line, quotes and heredocs included. So a rule can stop `ssh` with `/dev/tcp` inside it and leave every other `ssh` alone. Rules without `with` work as before.
+
+**How it was checked.** With that rule in my file, the exact command behind the alarm is sent back. A plain `ssh`, a `grep -rn /dev/tcp/` over `ssh` and a commit message that mentions the trick all run. My six older rules gave the same answer on 211,647 commands from my past sessions, before and after the change.
+
 ## 0.60.0 · Jan 1 · A backup repo can say it holds only copies
 
 **Before.** I keep a backup of my skills, scripts and notes in its own repo. `ks check` refused the commit, because the copied scripts have comments, and a copy is the wrong place to fix them. The last backup commit was two weeks old when I noticed.
