@@ -10,7 +10,7 @@ Name each principle that changed a decision in your reply, with the choice it ch
 - **Judge the nearest example.** Good: follow it. Bad: design the right shape, move the example onto it and delete the old way, only within what your change touches.
 - **Name the data shape first.** Rules live in one structure: a state machine, a typed model, a table. A second flag that must stay in sync with the first is the warning sign.
 - **One owner per piece of state, one way per job.**
-- **Ask the data store each question once, and let it do the counting.** One screen or job makes one pass over the same rows. Counts, sums and filters run in the store, queries stay out of loops, and saved data shows before a slow outside call. When a rule moves into a query, the check for one row runs that same query rule, so who can see what is written once. Judge the path at ten times today's rows.
+- **Ask the data store each question once, and let it do the counting.** One screen or job makes one pass over the same rows. Counts, sums and filters run in the store, queries stay out of loops, and saved data shows before a slow outside call. When a rule moves into a query, the check for one row runs that same query rule, so who can see what is written once. Keep every answer small: send counts or a page of rows, because one huge answer can use up the memory of a service that every page shares. Judge the path at ten times today's rows.
 - **Validate at the boundary, trust inside.** Parse outside data into types where it enters.
 - **Make bad states impossible to write.**
 - **Make writes safe to rerun.** A retry or a crash ends in the same state.

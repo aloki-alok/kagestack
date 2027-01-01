@@ -24,6 +24,7 @@ Every change ties to a measurement. Reading the code is not measuring it.
    - Did anything error?
    - Is the answer the same? Compare the whole output of old and new on the same inputs, edge cases and each permission level included. Two errors match too, so check that both sides succeeded.
    - Was each side set up the way production runs it?
+   - Does every process on the path stay inside production's memory limit? Fewer requests can mean one huge answer. Measure peak memory with several users at once, and run it again to see whether it keeps growing.
    - Does the gain fit the limits? Removing a step that takes 10% of the run gives at most about 11%.
 
 ## Reply
