@@ -16,7 +16,7 @@ kagestack changes almost every day, and I kept losing track of why. So each rele
 
 **Before.** One of my pages took half a minute to load. It asked the database about the same people in hundreds of small requests, one after another. Each request looked fine alone, so no agent that worked on it ever said a word. Agents thought about speed only when I typed "this is slow".
 
-**After.** An agent keeps the code it writes fast as the data grows. When it passes a slow spot outside its task, it leaves it alone and ends with one `Speed:` line: where, what it costs, the fix. The reviewer and helper agents look for the same thing. The `perf` playbook lists every query a page makes and marks the repeats, compares the whole old and new answer, and asks for a test that counts the calls.
+**After.** An agent keeps the code it writes fast as the data grows. When it passes a slow spot outside its task, it leaves it alone and ends with one `Speed:` line: where, what it costs, the fix. Helper agents list slow code they see in their report, and the reviewer flags new work that repeats per row. The `perf` playbook lists every query a page makes and marks the repeats, compares the whole old and new answer, and asks for a test that counts the calls.
 
 It also checks memory now, because I nearly got that wrong. My fix for a second page was five times faster with the same answer. It also sent everything in one huge reply, and the service behind it would have run out of memory and taken every page down with it. Four more steps come from a file converter I built: change the design before the language, try the worst input, time the build people get on a quiet machine, and compare with the best rival.
 
