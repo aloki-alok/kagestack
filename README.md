@@ -22,6 +22,8 @@ in claude code:
 /plugin install kagestack@kagestack
 ```
 
+claude code leaves auto-update off for plugins like this one. to get new versions by themselves, type `/plugin`, open **Marketplaces**, pick **kagestack** and turn on auto-update.
+
 the checks, as a command line tool (python 3.11 or later):
 
 ```
