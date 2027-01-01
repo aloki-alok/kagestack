@@ -1,6 +1,6 @@
 [project]
 name = "kagestack"
-version = "0.62.0"
+version = "0.63.0"
 description = "checks that keep coding agents writing clean code"
 readme = "README.md"
 license = "MIT"
@@ -8,7 +8,7 @@ requires-python = ">=3.11"
 dependencies = ["ast-grep-cli==0.51.3"]
 
 [project.scripts]
-ks = "ks.cli:main"
+ks = "ks.start:main"
 
 [dependency-groups]
 dev = [

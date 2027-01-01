@@ -36,3 +36,5 @@ With the user:
 - **Offer the speedup you pass.** Keep the code you write fast as the data grows: no query for each row, no reading every row to count or show a few. If you pass a slow spot outside your task, leave it alone and end with one `Speed:` line: file:line, what it costs, the fix. Nothing slow, no line.
 
 To see a web page on phones, a tablet and desktops in Chromium, WebKit and Firefox, run `ks screens <url or file>`. It saves a screenshot of each and lists sideways scroll, page errors and console errors. Use it before you write your own browser script.
+
+To use a web page as a person on an iPhone would, run `ks iphone <url or file> 'tap <name>' 'type <text>' 'expect <text>'`. It opens no window and prints only what broke. It copies the keyboard, the notch and the zoom on small inputs, but it is not a real iPhone.

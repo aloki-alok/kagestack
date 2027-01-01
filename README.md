@@ -183,7 +183,28 @@ opens a page (a url, a host, or an html file) on 7 screens: iphone (webkit), and
 
 `--full` captures the whole page, `--out <folder>` picks where screenshots go. the first run pulls playwright through uv and downloads the browsers once.
 
-webkit at iphone size is close to safari on ios for layout, not the same. ios-only bugs (the toolbar jumping `100vh`, safe areas, inputs that zoom) need the ios simulator.
+webkit at iphone size is close to safari on ios for layout, not the same. `ks iphone` copies the keyboard, the notch and the zoom on small inputs. the toolbar jumping `100vh` needs the ios simulator.
+
+## ks iphone
+
+```
+ks iphone localhost:3000 'tap Search' 'type blue shoes' 'expect 12 results'
+```
+
+uses a page the way a person on an iphone does: no window, no mouse taken over. a clean run prints one line, so an agent spends almost no tokens on it. exit 1 means a step failed or a page had a problem.
+
+the steps are `tap <name>`, `tap <name> #2`, `type <text>`, `press <key>`, `scroll <pixels>`, `expect <text>` and `see`, which lists what can be tapped. `expect` matches whole words, and capitals count. `type` also picks a date or an option in a list you tapped. `--shot <file>` saves one small picture.
+
+it checks every page and new tab it lands on, after each step: page errors, error statuses, sideways scroll, and boxes such as `confirm`, which it cancels and reports. it also copies four things a desktop browser hides:
+
+- the keyboard: the page is told its visible height shrank, and a button stuck behind the keyboard can't be tapped.
+- inputs with text under 16px, which make the iphone zoom in.
+- `--home-screen`: full screen, `display-mode: standalone`, and real numbers for the notch and the home bar.
+- buttons stuck under the notch or the home bar.
+
+the first run starts a browser, which takes a few seconds, and it stays open so the next runs skip that wait. `ks iphone --ready` starts it ahead of time. an open browser uses about 360 MB of memory. each run gets a clean page with no cookies. up to 4 agents get a browser each, and a browser closes itself after 2 hours without work. a page that freezes is reported and its browser is closed. if the browser dies during a run, the steps are not run again.
+
+the sizes are an iphone 15, and the keyboard height is an estimate. it can't tap inside an iframe, it checks only the last tab when one tap opens several, and it misses an error that comes from a timer after the last step. after the last step it waits up to 5 seconds for the page's own requests, and names any request that has no answer yet. it's still webkit on a computer: the microphone, push, calls and speed need the ios simulator or a real iphone.
 
 ## how it stays honest
 

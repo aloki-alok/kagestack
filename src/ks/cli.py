@@ -6,6 +6,8 @@ import sys
 from ks.check import LintCommandError, check, ci
 from ks.doctor import doctor
 from ks.githook import git_hook
+from ks.iphone import IPHONE_SUMMARY, add_iphone_arguments
+from ks.iphone_client import iphone
 from ks.memory import SUMMARY as MEMORY_SUMMARY
 from ks.memory import add_arguments as add_memory_arguments
 from ks.memory import memory
@@ -99,6 +101,8 @@ def add_commands(command):
             'screenshot a page on phones and desktops in every browser engine, and list its layout and console problems',
         )
     )
+
+    add_iphone_arguments(command('iphone', iphone, IPHONE_SUMMARY))
 
 
 def main():

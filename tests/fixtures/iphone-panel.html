@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panel fixture</title>
+<style>
+html, body { height: 100%; margin: 0; overflow: hidden; }
+#panel { height: 100%; overflow-y: auto; }
+#tall { height: 3000px; padding-top: env(safe-area-inset-top, 0px); }
+</style>
+</head>
+<body>
+<div id="panel"><div id="tall"><button>First</button><p id="at"></p></div></div>
+<script>
+const panel = document.querySelector('#panel'), at = document.querySelector('#at')
+at.style.cssText = 'position: sticky; top: 100px'
+panel.addEventListener('scroll', () => { at.textContent = 'Scrolled to ' + panel.scrollTop })
+</script>
+</body>
+</html>
