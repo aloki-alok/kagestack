@@ -191,7 +191,8 @@ def test_the_heavy_work_command_runs_two_jobs_one_after_the_other(tmp_path):
     tool = 'lockf' if sys.platform == 'darwin' else 'flock'
     (command,) = re.findall(rf'`({tool} [^`]+)`', heavy_work_line())
     log = tmp_path / 'log'
-    job = f"bash -c 'echo start >> {log}; sleep 0.3; echo end >> {log}; exit 7'"
+    server = 'sleep 20 > /dev/null 2>&1 &'
+    job = f'echo start >> {log}; {server} sleep 0.3; echo end >> {log}; exit 7'
     runs = [
         subprocess.Popen(
             command.replace('<command>', job),
