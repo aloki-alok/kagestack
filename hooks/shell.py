@@ -4,7 +4,8 @@ COMMAND_BREAK = re.compile(r'[;&|(){}`\n]')
 
 PREFIXES = (
     r'[ \t]*((if|elif|then|else|do|while|until|!|sudo|time|env|exec|command|nohup'
-    r'|nice([ \t]+-n[ \t]*\d+)?|timeout[ \t]+\S+|\w+=\S*)[ \t]+)*'
+    r'|nice([ \t]+-n[ \t]*\d+)?|timeout[ \t]+\S+|\w+=\S*'
+    r'|(lockf|flock)([ \t]+-[\w-]+([ \t=]+\d+)?)*[ \t]+\S+)[ \t]+)*'
 )
 
 SHELL_STRING = re.compile(
