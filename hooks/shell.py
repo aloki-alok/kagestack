@@ -4,11 +4,12 @@ COMMAND_BREAK = re.compile(r'[;&|(){}`\n]')
 
 PREFIXES = (
     r'[ \t]*((if|elif|then|else|do|while|until|!|sudo|time|env|exec|command|nohup'
-    r'|nice([ \t]+-n[ \t]*\d+)?|timeout[ \t]+\S+|\w+=\S*)[ \t]+)*'
+    r'|nice([ \t]+-n[ \t]*\d+)?|timeout[ \t]+\S+|\w+=\S*'
+    r'|(/\S*/)?(lockf|flock)([ \t]+-[\w-]+([ \t=]+\d+(\.\d+)?)?)*[ \t]+\S+)[ \t]+)*'
 )
 
 SHELL_STRING = re.compile(
-    r'\b(?:ba|z|da)?sh[ \t]+-[a-z]*c[ \t]+(?:\'([^\']*)\'|"((?:[^"\\]|\\.)*)")'
+    r'\b(?:ba|z|da)?sh[ \t]+-[a-z]*c[ \t]+(?:\'((?:[^\']|\'\\\'\')*)\'|"((?:[^"\\]|\\.)*)")'
 )
 
 HEREDOC_START = re.compile(r'<<-?[ \t]*([\'"]?)([A-Za-z_]\w*)\1')
@@ -20,6 +21,13 @@ COMMENT_MAY_START_AFTER = ' \t\n;&|('
 QUOTED_OR_COMMENT = re.compile(
     r'("(?:\\.|[^"\\])*"|\'[^\']*\'|\\.)|(?:^|(?<=[\s;&|(]))#[^\n]*', re.S
 )
+
+
+def shell_scripts(command):
+    return [
+        double or single.replace("'\\''", "'")
+        for single, double in SHELL_STRING.findall(command)
+    ]
 
 
 def without_comments(command):

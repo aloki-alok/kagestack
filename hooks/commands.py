@@ -4,7 +4,21 @@ import re
 import sys
 from pathlib import Path
 
-from shell import COMMAND_BREAK, PREFIXES, code_only, without_heredoc_bodies
+from shell import (
+    COMMAND_BREAK,
+    PREFIXES,
+    QUOTED,
+    SHELL_STRING,
+    code_only,
+    shell_scripts,
+    without_heredoc_bodies,
+)
+
+OPENS_SHELL = re.compile(rf'{PREFIXES}(?:ba|z|da)?sh[ \t]+-[a-z]*c[ \t]+{QUOTED}')
+
+SHELL_STRING_IN_CHARGE = re.compile(
+    rf'(?:^|{COMMAND_BREAK.pattern}){PREFIXES}(?P<shell>{SHELL_STRING.pattern})'
+)
 
 
 def rules_path():
@@ -23,9 +37,16 @@ def read_rules(path):
     ]
 
 
+def every_command(script):
+    commands = [part.lstrip() for part in COMMAND_BREAK.split(code_only(script))]
+    yield from commands
+    if any(map(OPENS_SHELL.match, commands)):
+        for found in SHELL_STRING_IN_CHARGE.finditer(script):
+            yield from every_command(shell_scripts(found['shell'])[0])
+
+
 def replacements(command, rules):
-    code = code_only(without_heredoc_bodies(command))
-    commands = [part.lstrip() for part in COMMAND_BREAK.split(code)]
+    commands = list(every_command(without_heredoc_bodies(command)))
     return [
         instead
         for listed, needed, instead in rules

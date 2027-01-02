@@ -175,6 +175,39 @@ def test_session_rules_quote_the_with_the_user_principles_word_for_word():
         assert line in text, 'hooks/session.md drifted from principles.md'
 
 
+def heavy_work_line():
+    principles = (ROOT / 'src/ks/principles.md').read_text().splitlines()
+    (line,) = [x[2:] for x in principles if x.startswith('- **Heavy commands')]
+    return line
+
+
+def test_session_and_worker_rules_quote_the_heavy_work_rule_word_for_word():
+    for rules in ('hooks/session.md', 'hooks/worker.md'):
+        text = (ROOT / rules).read_text()
+        assert heavy_work_line() in text, f'{rules} drifted from principles.md'
+
+
+def test_the_heavy_work_command_runs_two_jobs_one_after_the_other(tmp_path):
+    tool = 'lockf' if sys.platform == 'darwin' else 'flock'
+    (command,) = re.findall(rf'`({tool} [^`]+)`', heavy_work_line())
+    log = tmp_path / 'log'
+    server = 'sleep 20 > /dev/null 2>&1 &'
+    job = f"echo 'start' >> {log}; {server} sleep 0.3; echo end >> {log}; exit 7"
+    (quote,) = re.findall(r'single quote inside it as `([^`]+)`', heavy_work_line())
+    job = job.replace("'", quote)
+    runs = [
+        subprocess.Popen(
+            command.replace('<command>', job),
+            shell=True,
+            env={**os.environ, 'HOME': str(tmp_path)},
+        )
+        for _ in range(2)
+    ]
+
+    assert [run.wait(10) for run in runs] == [7, 7]
+    assert log.read_text().split() == ['start', 'end', 'start', 'end']
+
+
 def test_one_way_door_names_the_target_before_a_production_write():
     assert any('name the exact target' in door for door in door_lines())
 
