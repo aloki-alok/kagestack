@@ -61,6 +61,8 @@ def test_a_listed_command_is_found_anywhere_in_the_line(tmp_path):
         '/usr/bin/flock -w 0.5 /tmp/a.lock npx tsc',
         "lockf -k ~/.heavy-work.lock sh -c 'cd app && npx tsc'",
         'cd app && CI=1 bash -c "npx tsc"',
+        r"flock -o /tmp/a.lock sh -c 'cd '\''my app'\'' && npx tsc'",
+        r"lockf /tmp/a sh -c 'pytest -k '\''a and b'\''; npx tsc'",
     ):
         assert 'mac-heavy-run' in reason(hook(tmp_path, command)), command
 
@@ -76,6 +78,7 @@ def test_the_replacement_and_mentions_run(tmp_path):
         "mac-heavy-run bash -c 'cd app && npx tsc'",
         "lockf -k ~/.heavy-work.lock sh -c 'mac-heavy-run npx tsc'",
         "sh -c 'ls'; mac-heavy-run bash -c 'npx tsc'",
+        r"sh -c 'echo '\''a; npx tsc'\'''",
         'git commit -m "stop; sh -c \'npx tsc\' is slow"',
     ):
         assert reason(hook(tmp_path, command)) == '', command
