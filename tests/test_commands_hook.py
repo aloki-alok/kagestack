@@ -58,6 +58,7 @@ def test_a_listed_command_is_found_anywhere_in_the_line(tmp_path):
         'echo start\nnpx tsc',
         'lockf -k ~/.heavy-work.lock npx tsc',
         'flock -o -w 60 /tmp/a.lock npx tsc',
+        '/usr/bin/flock -w 0.5 /tmp/a.lock npx tsc',
         "lockf -k ~/.heavy-work.lock sh -c 'cd app && npx tsc'",
         'cd app && CI=1 bash -c "npx tsc"',
     ):

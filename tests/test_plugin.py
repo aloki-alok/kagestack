@@ -192,7 +192,9 @@ def test_the_heavy_work_command_runs_two_jobs_one_after_the_other(tmp_path):
     (command,) = re.findall(rf'`({tool} [^`]+)`', heavy_work_line())
     log = tmp_path / 'log'
     server = 'sleep 20 > /dev/null 2>&1 &'
-    job = f'echo start >> {log}; {server} sleep 0.3; echo end >> {log}; exit 7'
+    job = f"echo 'start' >> {log}; {server} sleep 0.3; echo end >> {log}; exit 7"
+    (quote,) = re.findall(r'single quote inside it as `([^`]+)`', heavy_work_line())
+    job = job.replace("'", quote)
     runs = [
         subprocess.Popen(
             command.replace('<command>', job),
