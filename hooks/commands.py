@@ -10,6 +10,7 @@ from shell import (
     QUOTED,
     SHELL_STRING,
     code_only,
+    shell_scripts,
     without_heredoc_bodies,
 )
 
@@ -41,7 +42,7 @@ def every_command(script):
     yield from commands
     if any(map(OPENS_SHELL.match, commands)):
         for found in SHELL_STRING_IN_CHARGE.finditer(script):
-            yield from every_command(''.join(SHELL_STRING.findall(found['shell'])[0]))
+            yield from every_command(shell_scripts(found['shell'])[0])
 
 
 def replacements(command, rules):

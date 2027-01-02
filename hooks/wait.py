@@ -6,8 +6,8 @@ import sys
 from shell import (
     COMMAND_BREAK,
     PREFIXES,
-    SHELL_STRING,
     code_only,
+    shell_scripts,
     without_heredoc_bodies,
 )
 
@@ -107,9 +107,7 @@ def waits(command, in_subagent):
         or (not in_subagent and sleeps_too_long(code))
     ):
         return True
-    return any(
-        waits(''.join(inner), in_subagent) for inner in SHELL_STRING.findall(script)
-    )
+    return any(waits(inner, in_subagent) for inner in shell_scripts(script))
 
 
 BACKGROUND = (
